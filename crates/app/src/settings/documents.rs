@@ -20,12 +20,12 @@ use widgets::{AppIcon, QuietButton as _};
 
 pub(super) fn page() -> SettingPage {
     SettingPage::new("Document parsing")
-        .icon(AppIcon::Files)
+        .icon(AppIcon::Files).topics(["attachment", "attach", "upload", "file", "book", "paper", "convert", "read", "essay", "article", "report", "documents", "books", "novel", "ebook", "scanned", "files", "letter", "pages", "statement", "thesis", "homework"])
         .description(
             "How documents are read: the ones you attach to a chat, PDF files that chats find on \
              the web, and those that pi reads in Code sessions on this computer.",
         )
-        .group(SettingGroup::new().title("Parser").item(
+        .group(SettingGroup::new().title("Parser").about("What reads PDF and Office files: the built-in reader, or one you download.").topics(["spreadsheet", "CSV", "slides", "presentation", "docx", "OCR", "handwriting", "table", "textbook", "Markdown", "convert", "extract", "invoice", "receipt", "contract", "scan", "ODT", "RTF", "EPUB", "scanned", "photo of a page", "tables", "formulas", "form", "bank statement", "letter", "thesis", "HTML", "text recognition", "xlsx", "pptx", "keynote"]).item(
             SettingItem::render(|_, _, cx| {
                 crate::app::online::refresh(cx);
                 rows(cx)
@@ -51,7 +51,7 @@ pub(super) fn page() -> SettingPage {
                      later message: 256 KB are about 65,000 tokens.",
                     whole_text(),
                 )
-                .keywords(["limit", "size", "length", "tokens", "shorten", "context"]),
+                .keywords(["limit", "size", "length", "tokens", "shorten", "context"]).topics(["big", "large", "maximum", "truncate", "cost", "attachment", "document", "cut off", "truncated", "huge", "too long", "too big", "file size", "megabytes", "whole file", "summarize", "chunk"]),
             ),
         )
 }

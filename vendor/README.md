@@ -82,6 +82,10 @@ gpui-kit's `gpui-component` (Apache-2.0). Changed in `src/setting/` only (search
 - **A thin line between groups** of a page.
 - **A description runs up to its field.** Upstream stops a setting's text at three fifths of the
   row (`max_w_3_5`), so next to a switch it wrapped halfway across.
+- **The app can do the search** (`search.rs`, `Settings::search`). It gets the texts of every page,
+  group and setting (with `topics`, `about` and `keywords` to add words that aren't shown), draws
+  the list of results and opens one; upstream filters the pages down to the settings that match.
+  Without it the search is upstream's.
 
 To update: copy the release gpui-kit pins from `~/.cargo/registry/src/*/gpui-component-*` over
 `vendor/gpui-component` (without `Cargo.lock`, `Cargo.toml.orig` and `.cargo_vcs_info.json`) and

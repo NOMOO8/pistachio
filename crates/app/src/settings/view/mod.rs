@@ -75,6 +75,8 @@ pub struct SettingsView {
     pi_version: Option<String>,
     /// The sections of web search that few people change.
     pub(super) advanced: web_advanced::Advanced,
+    /// What the search field finds.
+    search: std::rc::Rc<super::search::Search>,
     /// The page shown first (scripted runs open Speech to text directly).
     start_page: usize,
     /// The section of it scrolled to first, if any.
@@ -217,6 +219,7 @@ impl SettingsView {
             connected,
             pi_version: None,
             advanced: web_advanced::Advanced::default(),
+            search: super::search::Search::shared(),
             start_page: 0,
             start_group: None,
             pi_field: cx.new(|_| PiField::plain()),
@@ -375,6 +378,24 @@ impl SettingsView {
     }
 }
 
+impl SettingsView {
+    fn pages(&self, weak: &WeakEntity<Self>, cx: &App) -> Vec<SettingPage> {
+        vec![
+            self.general_page(weak),
+            self.pi_page(weak, cx),
+            self.web_search_page(weak, cx),
+            self.ssh_page(weak),
+            super::file_sharing::page(weak),
+            self.speech_page(),
+            naming_page(cx),
+            super::documents::page(),
+            crate::imaging::ui::page(),
+            super::security::page(self.site_input.clone()),
+            super::tools::page(),
+        ]
+    }
+}
+
 impl Render for SettingsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _timer = crate::app::perf::render("settings");
@@ -386,19 +407,8 @@ impl Render for SettingsView {
                     page_ix: self.start_page,
                     group_ix: self.start_group,
                 })
-                .pages([
-                    self.general_page(&weak),
-                    self.pi_page(&weak, cx),
-                    self.web_search_page(&weak, cx),
-                    self.ssh_page(&weak),
-                    super::file_sharing::page(&weak),
-                    self.speech_page(),
-                    naming_page(cx),
-                    super::documents::page(),
-                    crate::imaging::ui::page(),
-                    super::security::page(self.site_input.clone()),
-                    super::tools::page(),
-                ]),
+                .search(self.search.clone())
+                .pages(self.pages(&weak, cx)),
         )
     }
 }

@@ -6,6 +6,18 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-13
+
+### Added
+
+- **A better search in Settings.** It lists every result from all pages, not one page at a time,
+  and also finds page and section titles. Below the matches, "Related" shows settings about the
+  same thing in other words: "ssh" also finds Connected models, "geometry" finds Compute with
+  Python. Small typos are fine. It works offline and adds 3 MB to the app.
+- **A better search on the documentation site.** Results show while you type, and each one leads
+  to the right section, not just the page. It finds other words for things ("calculator" finds
+  Python in chats) and forgives small typos.
+
 ### Fixed
 
 - **Install notes.** The Homebrew cask, the Linux installer and the `.deb` description no longer
@@ -1479,7 +1491,8 @@ chats, skills and model management. Changes since the last private build:
 - A corrupt `hosts.json` is kept as a backup.
 - A remembered terminal height can no longer squeeze out the chat.
 
-[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/seba2390/pistachio/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/seba2390/pistachio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/seba2390/pistachio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/seba2390/pistachio/compare/v0.7.9...v0.8.0

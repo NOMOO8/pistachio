@@ -1,0 +1,15 @@
+[package]
+name = "settings-search"
+description = "The search in Settings: matches by word, and related sections by meaning from a small table of word vectors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+
+[lints]
+workspace = true

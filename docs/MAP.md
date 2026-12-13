@@ -24,6 +24,7 @@ paragraph of a folder's `mod.rs`, and run `UPDATE_MAP=1 cargo test -p pistachio 
 - `remote/`: SSH: hosts from ~/.ssh/config, saved hosts, shared connections, and pi on another machine
 - `sandbox/`: The sandbox for the agent's commands in local Code sessions, on macOS, Linux and Windows
 - `searxng/`: A private SearXNG for web search: downloading, running and checking it
+- `settings-search/`: The search in Settings: matches by word, and related sections by meaning from a small table of word vectors
 - `shell-env/`: The user's login-shell environment, for the processes the app starts
 - `term/`: The terminal's backend: PTY and emulator state, without UI
 - `titles/`: Short names for conversations: prompts, clean-up, and small local models

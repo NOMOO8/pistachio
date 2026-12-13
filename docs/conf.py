@@ -5,7 +5,11 @@ Build it with:
     sphinx-build -M html docs docs/_build -W --keep-going -n
 """
 
+import sys
 from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "_ext"))
 
 project = "Pistachio"
 author = "Sebastian Yde Madsen"
@@ -14,6 +18,7 @@ copyright = f"{date.today().year}, {author}"
 extensions = [
     "myst_parser",
     "sphinx_copybutton",
+    "live_search",
 ]
 
 # docs/ also holds pages read on GitHub (linked from the README) and the README's demo video.
@@ -59,6 +64,7 @@ html_static_path = ["_static"]
 # links to, which opens Pistachio.
 html_extra_path = ["_extra"]
 html_css_files = ["custom.css"]
+html_js_files = ["search.js"]
 html_copy_source = False
 html_show_sourcelink = False
 html_theme_options = {

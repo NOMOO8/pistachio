@@ -32,6 +32,7 @@ python-env.workspace = true
 relay.workspace = true
 remote.workspace = true
 searxng.workspace = true
+settings-search.workspace = true
 shell-env.workspace = true
 transcript.workspace = true
 titles.workspace = true
@@ -89,6 +90,10 @@ tempfile.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 relay = { workspace = true, features = ["test-support"] }
 widgets = { workspace = true, features = ["test-support"] }
+# Not used: `transcript`'s tests turn on this feature of a crate gpui-component uses too. With it
+# here as well, `cargo test -p pistachio` and `cargo test --workspace` share one build of the UI
+# libraries instead of compiling them once each.
+similar = { version = "2", features = ["inline"] }
 
 [lints]
 workspace = true

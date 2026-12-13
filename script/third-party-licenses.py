@@ -98,6 +98,12 @@ def main() -> None:
     out.write("Silero VAD v5 (MIT) https://github.com/snakers4/silero-vad\n")
     out.write("voice activity detector built into the app (speech to text)\n\n")
     out.write(silero.strip() + "\n\n")
+    with open(os.path.join(root_dir, "crates/settings-search/assets/LICENSE"), encoding="utf-8") as handle:
+        blink = handle.read()
+    out.write("=" * 78 + "\n")
+    out.write("blink-8M (MIT) https://huggingface.co/minishlab/blink-8M\n")
+    out.write("word vectors built into the app, made smaller (the search in Settings)\n\n")
+    out.write(blink.strip() + "\n\n")
 
     # Packages that ship no license file are covered by these standard texts (each of them
     # is MIT, Apache-2.0, or offers one of the two).

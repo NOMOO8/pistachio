@@ -33,7 +33,7 @@ use project_trust::trusted;
 /// `site_input` is the allowlist's field (the view keeps it, with its text).
 pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
     SettingPage::new("Sandboxing & Security")
-        .icon(AppIcon::ShieldCheck)
+        .icon(AppIcon::ShieldCheck).topics(["permission", "privacy", "private", "safe", "safety", "protect", "protection", "access", "restrict", "block", "danger", "hacker", "malware", "virus", "secure", "confidential", "secrets", "sensitive", "GDPR", "antivirus", "hack", "attack", "ransomware", "damage", "harm", "dangerous", "trust", "untrusted", "protect my computer", "steal", "jail"])
         .description(
             "What the agent can do on this computer in Code sessions. Sessions on SSH hosts run \
              there. Chats can't reach your files: their only tools are web search and Python in \
@@ -41,7 +41,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Sandbox")
+                .title("Sandbox").topics(["isolate", "protection", "safe", "container", "Docker", "lock", "isolation", "isolated", "jail", "VM", "virtual machine", "contained", "shell", "commands"])
                 .item(
                     SettingItem::render(|_, _, cx| status(cx))
                         .keywords(["sandbox", "Seatbelt", "bubblewrap", "Landlock"]),
@@ -60,12 +60,12 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
                          rules. Changes apply from the next command, also in running sessions. \
                          pi itself, its logins and model requests, MCP servers and the commands you \
                          run yourself with ! are not sandboxed.",
-                    ),
+                    ).topics(["isolate", "protection", "safe", "container", "shell", "terminal", "permission", "VM", "virtual machine", "isolation", "commands", "dangerous", "jail"]),
                 ),
         )
         .group(
             SettingGroup::new()
-                .title("Files")
+                .title("Files").topics(["folder", "permission", "access", "privacy", "read", "write", "delete", "documents", "disk", "directory", "path", "secret", "secrets", "env file", "dotfiles", "desktop", "downloads", "read only", "writable", "denied", "hide", "overwrite", "remove"])
                 .description(
                     "Your home folder is hidden from the agent, except the session's folder and \
                      what you allow here. Programs and system files outside it stay readable, \
@@ -85,7 +85,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
                     .description(
                         "Commands may use the folders where tools like cargo, npm and git keep \
                          their programs, settings and caches.",
-                    ),
+                    ).topics(["permission", "access", "node", "python", "rust", "package manager", "build", "pip", "Homebrew", "brew", "yarn", "pnpm", "uv", "conda", "go", "gradle", "packages", "dependencies", "package cache", "install fails", "compiler"]),
                 )
                 .item(SettingItem::render(|_, _, cx| tool_folders(cx)).keywords([
                     "tools", "cargo", "npm", "nvm", "cache",
@@ -96,7 +96,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Internet")
+                .title("Internet").about("Which websites the agent's commands may reach: the ones you allow, or all.").topics(["website", "online", "firewall", "block", "download", "wifi", "connection", "permission", "network access", "whitelist", "blacklist", "denylist", "domain", "hosts", "curl", "offline", "exfiltrate", "traffic", "ports", "packages"])
                 .item(
                     SettingItem::render(|_, _, cx| network_choice(cx))
                         .keywords(["network", "internet", "sites", "proxy"]),
@@ -112,7 +112,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Git and GitHub")
+                .title("Git and GitHub").about("Also signing commits and tags with your SSH key.").topics(["ssh", "repository", "branch", "fork", "pull request", "version control", "GitLab", "login", "password", "token", "credentials", "GPG", "merge", "rebase", "commit", "commits", "signing", "signature", "force push", "main branch", "remote", "SSH agent", "Bitbucket", "PR", "pull requests", "checkout", "stash", "deploy key", "protected branch", "release"])
                 .description(
                     "Your git and GitHub logins never enter the sandbox. When the agent needs them \
                      (push, pull, clone, gh, signing commits), you're asked, and it's done outside \
@@ -125,7 +125,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("A folder's own pi files")
+                .title("A folder's own pi files").topics(["trust", "plugin", "addon", "MCP", "skill", "AGENTS.md", "repository", "permission", "trusted folder", "cloned", "unknown", "untrusted", "malicious", "project extensions", "hooks", "local settings", "prompts", ".pi"])
                 .description(
                     "A folder's .pi subfolder can bring its own extensions (code that runs inside \
                      pi), MCP servers, skills and settings. pi loads them only for folders you \
@@ -148,7 +148,7 @@ pub(super) fn page(site_input: Entity<InputState>) -> SettingPage {
                         ),
                     )
                     .description("pi's defaultProjectTrust setting.")
-                    .keywords(["trust", "folder", "project", "defaultProjectTrust", "extensions"]),
+                    .keywords(["trust", "folder", "project", "defaultProjectTrust", "extensions"]).topics(["plugin", "addon", "MCP", "skill", "permission", "safe", "allow", "untrusted", "unknown", "cloned", "default", "ask", "never"]),
                 )
                 .item(SettingItem::render(|_, _, cx| trusted(cx)).keywords(["trusted"])),
         )

@@ -8,6 +8,42 @@ impl SettingsView {
         let weak = weak.clone();
         SettingPage::new("SSH connections")
             .icon(IconName::Network)
+            .topics([
+                "remote",
+                "server",
+                "host",
+                "device",
+                "machine",
+                "computer",
+                "laptop",
+                "login",
+                "password",
+                "key",
+                "terminal",
+                "network",
+                "cluster",
+                "Linux",
+                "VPN",
+                "workstation",
+                "Raspberry Pi",
+                "tunnel",
+                "VPS",
+                "Tailscale",
+                "WireGuard",
+                "AWS",
+                "cloud machine",
+                "virtual machine",
+                "hostname",
+                "passphrase",
+                "port",
+                "jump host",
+                "bastion",
+                "SFTP",
+                "Ubuntu",
+                "Debian",
+                "data center",
+                "sign in",
+            ])
             .description("Run pi on other machines.")
             .group(
                 SettingGroup::new().item(
@@ -23,12 +59,47 @@ impl SettingsView {
                     .description(
                         "Connects quietly in the background (no password prompts), so status and \
                          sessions are ready. Takes effect the next time Pistachio opens.",
-                    ),
+                    )
+                    .topics([
+                        "startup",
+                        "launch",
+                        "automatic",
+                        "boot",
+                        "reconnect",
+                        "connect automatically",
+                        "reconnecting",
+                        "login",
+                        "background",
+                    ]),
                 ),
             )
             .group(
                 SettingGroup::new()
                     .title("Saved connections")
+                    .about("The machines Pistachio reaches over SSH.")
+                    .topics([
+                        "remote",
+                        "server",
+                        "host",
+                        "device",
+                        "machine",
+                        "computer",
+                        "add",
+                        "rename",
+                        "remove",
+                        "manage",
+                        "username",
+                        "address",
+                        "file sharing",
+                        "VPS",
+                        "hostname",
+                        "port",
+                        "jump host",
+                        "passphrase",
+                        "Synology",
+                        "delete",
+                        "edit",
+                    ])
                     .item(SettingItem::render(move |_, _, cx| {
                         // Whether file sharing runs on the connected hosts, for their cards.
                         cx.defer(|cx| {
@@ -50,14 +121,14 @@ impl SettingsView {
     pub(super) fn speech_page(&self) -> SettingPage {
         use crate::stt::{AutoStop, catalog};
         SettingPage::new("Speech to text")
-            .icon(IconName::Mic)
+            .icon(IconName::Mic).topics(["voice", "speak", "speech", "talk", "audio", "microphone", "record", "transcribe", "transcription", "dictation", "headset", "headphones", "mic", "narrate", "hands free", "speaking", "spoken", "subtitles", "captions", "voice typing", "voice memo"])
             .description(
                 "Dictate messages with the microphone button. Speech is transcribed by a model \
                  that runs on this computer; nothing is sent anywhere.",
             )
             .group(
                 SettingGroup::new()
-                    .title("Models")
+                    .title("Models").about("The speech models that run on this computer: download, choose or remove one.").keywords(["Whisper", "Parakeet", "Moonshine"]).topics(["voice", "transcription", "offline", "accuracy", "recognition", "speech model", "voice model", "Nvidia", "download", "speed"])
                     .item(SettingItem::render(|_, _, cx| {
                         crate::app::online::refresh(cx);
                         crate::stt::ui::settings_model_rows(cx)
@@ -84,7 +155,7 @@ impl SettingsView {
                         .description(
                             "Dictation ends by itself after this much silence. Enter or the stop \
                              button end it at any time; Esc discards it.",
-                        ),
+                        ).topics(["pause", "quiet", "microphone", "recording", "timeout", "automatic", "silence", "stop", "seconds", "cut off", "end", "wait", "listening", "delay"]),
                     )
                     .item(
                         SettingItem::new(
@@ -104,7 +175,7 @@ impl SettingsView {
                         .description(
                             "Whisper is more accurate when told the language. Parakeet detects \
                              it by itself; Moonshine understands English only.",
-                        ),
+                        ).topics(["English", "Danish", "German", "French", "Spanish", "translate", "accent", "foreign", "Swedish", "Norwegian", "Dutch", "Italian", "Portuguese", "Polish", "Japanese", "Chinese", "multilingual", "bilingual", "speak", "spoken", "dialect"]),
                     ),
             )
     }
@@ -118,6 +189,20 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
     let local_missing = namer == Namer::Local && crate::naming::active_model(cx).is_none();
     SettingPage::new("Conversation names")
         .icon(AppIcon::Sparkles)
+        .topics([
+            "title",
+            "rename",
+            "label",
+            "history",
+            "session",
+            "heading",
+            "name",
+            "naming",
+            "chat titles",
+            "renaming",
+            "sidebar",
+            "summary",
+        ])
         .description(
             "Give each new conversation a short name made from its first message, instead of \
              the message's first line. The name is saved in the session, so the terminal pi \
@@ -141,7 +226,19 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                         "The first message is sent right away; its name arrives a moment later \
                          and is typed out in the sidebar. Very short messages are their own \
                          name.",
-                    ),
+                    )
+                    .topics([
+                        "title",
+                        "rename",
+                        "automatic",
+                        "label",
+                        "heading",
+                        "naming",
+                        "auto title",
+                        "chat name",
+                        "generate names",
+                        "rename automatically",
+                    ]),
                 )
                 .item(
                     SettingItem::new(
@@ -176,7 +273,16 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                                  takes."
                             }
                         }
-                    }),
+                    })
+                    .topics([
+                        "model",
+                        "title",
+                        "privacy",
+                        "cost",
+                        "generator",
+                        "which model names chats",
+                        "naming model",
+                    ]),
                 ),
         )
         .group(
@@ -186,6 +292,16 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                     "Used when names are made by a small model on this computer. Downloaded \
                      once from Hugging Face; nothing ships with the app.",
                 )
+                .topics([
+                    "title",
+                    "offline",
+                    "privacy",
+                    "small model",
+                    "naming model",
+                    "local",
+                    "download",
+                    "tiny model",
+                ])
                 .item(SettingItem::render(|_, _, cx| {
                     crate::app::online::refresh(cx);
                     crate::naming::ui::settings_model_rows(cx)

@@ -42,6 +42,20 @@ impl SettingsView {
             "SearXNG address",
             "Brave API key",
             "Tavily API key",
+        ])
+        .topics([
+            "search engine",
+            "Google",
+            "Bing",
+            "provider",
+            "credentials",
+            "password",
+            "Kagi",
+            "Startpage",
+            "DDG",
+            "API key",
+            "search provider",
+            "metasearch",
         ]);
         let needs = match web_config(cx).backend {
             BackendKind::Duckduckgo => Vec::new(),
@@ -64,7 +78,7 @@ impl SettingsView {
     pub(super) fn web_search_page(&self, weak: &WeakEntity<Self>, cx: &App) -> SettingPage {
         let page = weak.clone();
         SettingPage::new("Web search")
-            .icon(AppIcon::Globe)
+            .icon(AppIcon::Globe).topics(["internet", "browse", "browser", "online", "website", "Google", "news", "look up", "Wikipedia", "search", "Bing", "surf", "articles", "facts", "current events", "offline"])
             .description("For chats with web search on (the globe next to the paperclip).")
             .group(self.search_service_group(cx))
             .group(
@@ -79,7 +93,7 @@ impl SettingsView {
                             }
                         },
                     ),
-                ))
+                ).topics(["default", "internet", "online"]))
                 .item(SettingItem::new(
                     "Deep search effort",
                     SettingField::dropdown(
@@ -93,7 +107,7 @@ impl SettingsView {
                             }
                         },
                     ),
-                )),
+                ).topics(["research", "report", "thorough", "quality", "time", "cost", "investigate", "literature", "depth", "thoroughness", "study", "essay", "investigation"])),
             )
             .group(web_advanced::search_group(&self.advanced, weak))
             .group(web_advanced::deep_group(&self.advanced, weak))
@@ -110,7 +124,7 @@ impl SettingsView {
                         )
                         .description(
                             "Off by default: pages the model asks for can then reach devices on your network.",
-                        ),
+                        ).topics(["LAN", "private", "internet", "router", "wifi", "home", "firewall", "security", "localhost", "intranet", "ethernet", "IP address", "192.168", "10.0", "127.0.0.1", "printer", "NAS", "smart home", "Home Assistant", "LAN access", "local server"]),
                     )
                     .item(SettingItem::render(move |_, window, cx| {
                         let room = page

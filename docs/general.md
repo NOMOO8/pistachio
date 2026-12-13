@@ -381,6 +381,18 @@ when it does or red when it doesn't. The picked model shows its light beside its
 message box too. Opening the menu checks again, as does picking another model. For a session on
 an SSH host, the check runs from that host.
 
+## Searching Settings
+
+Type in the field at the top of Settings. The results are listed across all pages, the best match
+first: pages, sections and settings whose title, description or keywords have your words (a small
+typo is fine). Below them, **Related** lists what is about the same thing without saying so:
+"ssh" also finds **Connected models**, and "geometry" finds **Compute with Python**. A small label
+next to a title is the keyword it was found by, when the row doesn't show why otherwise. The
+numbers in the list on the left count the results on each page.
+
+Click a result to open its page at that place; **← 10 results** above the page goes back to the
+list. The search works offline and nothing you type leaves your computer.
+
 ## Settings → General
 
 ```{image} /_static/screenshots/general-appearance-light.webp

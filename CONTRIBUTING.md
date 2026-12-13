@@ -50,6 +50,11 @@ cargo test --workspace
 ```
 
 - Add or update tests for logic changes (UI-agnostic crates make this easy).
+- **A new page, section or setting in Settings needs its search keywords**, with `.topics([…])`
+  where it is made: the words someone may type who doesn't know what it is called (other names,
+  products, what goes wrong: "beep", "mute" for Notifications). Specific ones; "file" or "model"
+  everywhere would find everything. Words a section draws itself (names in a list) go in
+  `.keywords([…])`. A test fails for what has no topics.
 - Keep commits focused, with messages that say *why*.
 - Update [docs/FEATURES.md](docs/FEATURES.md) and [CHANGELOG.md](CHANGELOG.md) for
   user-visible changes, and the documentation site's page for it (`docs/general.md` or
@@ -63,6 +68,11 @@ locally:
 uv venv --python 3.14 /tmp/pistachio-docs && VIRTUAL_ENV=/tmp/pistachio-docs uv pip install --require-hashes -r docs/requirements.txt
 /tmp/pistachio-docs/bin/sphinx-build -M html docs docs/_build -W --keep-going -n   # open docs/_build/html/index.html
 ```
+
+Its search (`docs/_static/search.js`) finds sections by their title and text by itself. **A new
+page or section also gets keywords** in `docs/search-keywords.toml`: what someone may type that
+the section doesn't say (another name, a product, what goes wrong). Renaming a section changes its
+address there too; the build fails for one that doesn't exist.
 
 ## Releasing
 
@@ -178,6 +188,7 @@ script/set-version.sh 0.5.0              # bump the version (Cargo.toml, Cargo.l
 script/update-searxng.sh                 # move the pins of the SearXNG the app can download
 script/update-parsers.sh                 # move the pins of the document parsers the app can download
 script/update-local-models.sh <radar>    # copy the local-model catalog from a local-llm-radar checkout
+script/make-word-vectors.py              # rebuild the word table the search in Settings uses
 script/update-tokenrouter.py             # what public lists say of TokenRouter's models (no key)
 script/release.sh 0.5.0 --docs-review <file>   # release a version (see Releasing)
 script/ci-build.sh --release --locked    # CI: a build with resource samples and timings (see CI and release builds)

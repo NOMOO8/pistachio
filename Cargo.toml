@@ -6,7 +6,7 @@ exclude = ["vendor"]
 default-members = ["crates/app"]
 
 [workspace.package]
-version = "0.8.2"
+version = "0.8.3"
 edition = "2024"
 rust-version = "1.98"
 publish = false
@@ -33,6 +33,7 @@ relay = { path = "crates/relay" }
 remote = { path = "crates/remote" }
 sandbox = { path = "crates/sandbox" }
 searxng = { path = "crates/searxng" }
+settings-search = { path = "crates/settings-search" }
 shell-env = { path = "crates/shell-env" }
 transcript = { path = "crates/transcript" }
 titles = { path = "crates/titles" }

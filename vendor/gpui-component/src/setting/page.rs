@@ -12,11 +12,11 @@ use crate::{
     ActiveTheme, Icon, IconName, Sizable, StyledExt,
     button::{Button, ButtonVariants},
     h_flex,
-    label::Label,
     scroll::ScrollableElement,
     setting::{
         RenderOptions, SettingGroup,
         group::glow,
+        search::{Highlight, highlighted},
         settings::{GroupFlash, SettingsState},
     },
     v_flex,
@@ -32,6 +32,8 @@ pub struct SettingPage {
     pub(super) title_suffix: Option<Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>>,
     pub(super) description: Option<SharedString>,
     pub(super) groups: Vec<SettingGroup>,
+    // Pistachio: what the page is about, for the app's own search.
+    pub(super) topics: Vec<SharedString>,
     pub(super) header_style: StyleRefinement,
 }
 
@@ -45,6 +47,7 @@ impl SettingPage {
             title_suffix: None,
             description: None,
             groups: Vec::new(),
+            topics: Vec::new(),
             header_style: StyleRefinement::default(),
         }
     }
@@ -78,6 +81,17 @@ impl SettingPage {
     /// Set the description of the setting page, default is None.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Pistachio: what the page is about, in words it does not show: the app's own search lists
+    /// it as related.
+    pub fn topics<I, S>(mut self, topics: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<SharedString>,
+    {
+        self.topics = topics.into_iter().map(Into::into).collect();
         self
     }
 
@@ -162,13 +176,13 @@ impl SettingPage {
         &self,
         ix: usize,
         group_indices: &[usize],
+        query: &SharedString,
+        highlight: &Highlight,
         state: &Entity<SettingsState>,
         options: &RenderOptions,
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let search_input = state.read(cx).search_input.clone();
-        let query = search_input.read(cx).value();
         let groups = group_indices
             .iter()
             .map(|&ix| (ix, self.groups[ix].clone()))
@@ -187,7 +201,7 @@ impl SettingPage {
             },
         );
         let changed =
-            page_state.read(cx).query != query || page_state.read(cx).groups != group_indices;
+            page_state.read(cx).query != *query || page_state.read(cx).groups != group_indices;
         let list_state = page_state.read(cx).list.clone();
         if changed {
             page_state.update(cx, |state, _| {
@@ -277,7 +291,7 @@ impl SettingPage {
                                 h_flex()
                                     .flex_row_dir(cx)
                                     .gap_1()
-                                    .child(self.title.clone())
+                                    .child(highlighted(self.title.clone(), highlight, cx))
                                     .when_some(self.title_suffix.clone(), |this, suffix| {
                                         this.child(suffix(window, cx))
                                     }),
@@ -301,7 +315,8 @@ impl SettingPage {
                     )
                     .when_some(self.description.clone(), |this, description| {
                         this.child(
-                            Label::new(description)
+                            div()
+                                .child(highlighted(description, highlight, cx))
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground),
                         )
@@ -317,6 +332,7 @@ impl SettingPage {
                         &list_state,
                         list(list_state.clone(), {
                             let query = query.clone();
+                            let highlight = highlight.clone();
                             let options = *options;
                             let flash = state.read(cx).flash;
                             move |visible_ix, window, cx| {
@@ -367,6 +383,7 @@ impl SettingPage {
                                     .when(visible_ix > 0, |this| this.child(line))
                                     .child(group.py_4().render(
                                         &query,
+                                        &highlight,
                                         &options
                                             .with_page_ix(ix)
                                             .with_group_ix(group_ix)

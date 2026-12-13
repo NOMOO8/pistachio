@@ -71,6 +71,29 @@ impl SettingsView {
         let weak_models = weak.clone();
         SettingPage::new("pi & models")
             .icon(AppIcon::PiLogo)
+            .topics([
+                "AI",
+                "LLM",
+                "agent",
+                "assistant",
+                "provider",
+                "ChatGPT",
+                "Claude",
+                "Gemini",
+                "OpenAI",
+                "Anthropic",
+                "Mistral",
+                "Llama",
+                "Qwen",
+                "Grok",
+                "DeepSeek",
+                "Kimi",
+                "GLM",
+                "OpenRouter",
+                "Copilot",
+                "subscription",
+                "API",
+            ])
             .group(
                 SettingGroup::new().title("pi").item(
                     SettingItem::new(
@@ -91,7 +114,19 @@ impl SettingsView {
                             },
                         ),
                     )
-                    .description(pi_description),
+                    .description(pi_description)
+                    .topics([
+                        "binary",
+                        "executable",
+                        "path",
+                        "install",
+                        "version",
+                        "command",
+                        "npm",
+                        "reinstall",
+                        "node",
+                        "location",
+                    ]),
                 ),
             )
             .group(
@@ -120,26 +155,59 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description(models_hint),
+                        .description(models_hint)
+                        .topics([
+                            "default",
+                            "LLM",
+                            "AI",
+                            "GPT",
+                            "Claude",
+                            "Gemini",
+                            "smart",
+                            "choose a model",
+                            "switch model",
+                            "preferred",
+                            "favourite",
+                            "start",
+                        ]),
                     )
-                    .item(SettingItem::new(
-                        "Thinking level",
-                        SettingField::dropdown(
-                            thinking_options,
-                            |cx| {
-                                cx.global::<PiStartupState>()
-                                    .defaults
-                                    .thinking_level
-                                    .clone()
-                                    .unwrap_or_default()
-                                    .into()
-                            },
-                            |value, cx| {
-                                let level = Some(value.to_string()).filter(|v| !v.is_empty());
-                                update_pi_startup(cx, |defaults| defaults.thinking_level = level);
-                            },
-                        ),
-                    ))
+                    .item(
+                        SettingItem::new(
+                            "Thinking level",
+                            SettingField::dropdown(
+                                thinking_options,
+                                |cx| {
+                                    cx.global::<PiStartupState>()
+                                        .defaults
+                                        .thinking_level
+                                        .clone()
+                                        .unwrap_or_default()
+                                        .into()
+                                },
+                                |value, cx| {
+                                    let level = Some(value.to_string()).filter(|v| !v.is_empty());
+                                    update_pi_startup(cx, |defaults| {
+                                        defaults.thinking_level = level;
+                                    });
+                                },
+                            ),
+                        )
+                        .topics([
+                            "reasoning",
+                            "effort",
+                            "intelligence",
+                            "smart",
+                            "slow",
+                            "quality",
+                            "think",
+                            "deeper",
+                            "faster",
+                            "smarter",
+                            "reason",
+                            "harder",
+                            "careful",
+                        ]),
+                    )
                     .item(SettingItem::render(move |_, _, cx| {
                         div().when_some(
                             cx.global::<PiStartupState>().error.clone(),
@@ -150,6 +218,41 @@ impl SettingsView {
             .group(
                 SettingGroup::new()
                     .title("Connected models")
+                    .about("Also the models that run on your saved SSH hosts.")
+                    .topics([
+                        "ssh",
+                        "remote",
+                        "host",
+                        "device",
+                        "login",
+                        "password",
+                        "token",
+                        "credentials",
+                        "vLLM",
+                        "llama.cpp",
+                        "LM Studio",
+                        "local model",
+                        "deploy",
+                        "download",
+                        "OpenAI",
+                        "Anthropic",
+                        "OpenRouter",
+                        "billing",
+                        "DeepSeek",
+                        "Mistral",
+                        "Gemini",
+                        "self hosted",
+                        "offline",
+                        "endpoint",
+                        "base URL",
+                        "connect",
+                        "add a model",
+                        "MLX",
+                        "LiteLLM",
+                        "API token",
+                        "local LLM",
+                        "inference",
+                    ])
                     .description(
                         "The servers and API keys in models.json on this computer. Sign-ins with \
                          /login are not listed here.",
