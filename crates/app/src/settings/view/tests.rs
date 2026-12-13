@@ -410,7 +410,8 @@ fn everything_in_settings_has_topics(cx: &mut TestAppContext) {
         .collect();
     assert!(
         without.is_empty(),
-        "say what these are about, in words people may look for, with `.topics([…])`: {without:?}"
+        "say what these are about, in words people may look for, with `.topics([…])` \
+         (see CONTRIBUTING.md): {without:?}"
     );
 }
 
@@ -441,9 +442,10 @@ fn the_search_finds_sections_by_their_titles_and_by_what_they_are_about(cx: &mut
     }
     // Words that are nowhere in Settings, nor in its topics.
     for (query, title) in [
-        ("algebra", "Compute with Python"),
-        ("ransomware", "Sandboxing & Security"),
-        ("typeface", "Text size"),
+        ("geometry", "Compute with Python"),
+        ("spyware", "Sandboxing & Security"),
+        ("paintbrush", "Image generation"),
+        ("fonts", "Text size"),
     ] {
         let (matches, related) = found(query, cx);
         assert!(
@@ -519,7 +521,7 @@ fn a_result_shows_the_keyword_it_was_found_by(cx: &mut TestAppContext) {
     );
     // By meaning: the nearest of its topics.
     assert_eq!(
-        keyword("algebra", "Compute with Python").as_deref(),
+        keyword("geometry", "Compute with Python").as_deref(),
         Some("math")
     );
     assert_eq!(keyword("ssh", "SSH connections"), None);

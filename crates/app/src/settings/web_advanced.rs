@@ -72,7 +72,20 @@ pub fn search_group(advanced: &Advanced, weak: &WeakEntity<SettingsView>) -> Set
     let group = SettingGroup::new()
         .search_title("Advanced search options")
         .item(title)
-        .topics(["limit", "results", "tokens", "context", "length", "speed"]);
+        .topics([
+            "limit",
+            "results",
+            "tokens",
+            "context",
+            "length",
+            "speed",
+            "number of results",
+            "pages",
+            "timeout",
+            "characters",
+            "budget",
+            "count",
+        ]);
     if !open {
         return group;
     }
@@ -137,6 +150,13 @@ pub fn deep_group(advanced: &Advanced, weak: &WeakEntity<SettingsView>) -> Setti
             "verify",
             "quality",
             "duration",
+            "budget",
+            "token budget",
+            "fact checking",
+            "evidence",
+            "crawl",
+            "depth",
+            "bibliography",
         ]);
     if !open {
         return group;

@@ -53,6 +53,13 @@ impl SettingsView {
                             "contrast",
                             "color scheme",
                             "eyes",
+                            "night mode",
+                            "bright",
+                            "background",
+                            "colors",
+                            "appearance",
+                            "system theme",
+                            "glare",
                         ]),
                     )
                     .item(
@@ -61,7 +68,18 @@ impl SettingsView {
                                 "Syntax colors for code in chat, skills and models.json. \
                              Each has a light and a dark variant.",
                             )
-                            .topics(["syntax highlighting", "palette", "programming", "theme"]),
+                            .topics([
+                                "syntax highlighting",
+                                "palette",
+                                "programming",
+                                "theme",
+                                "syntax",
+                                "colour scheme",
+                                "Monokai",
+                                "Solarized",
+                                "Dracula",
+                                "editor theme",
+                            ]),
                     )
                     .item(SettingItem::render({
                         let weak = weak.clone();
@@ -85,6 +103,11 @@ impl SettingsView {
                                 "busy",
                                 "progress",
                                 "thinking",
+                                "dots",
+                                "throbber",
+                                "moving",
+                                "waiting",
+                                "effect",
                             ]),
                     )
                     .item(SettingItem::render({
@@ -117,6 +140,15 @@ impl SettingsView {
                             "eyesight",
                             "accessibility",
                             "magnify",
+                            "scale",
+                            "scaling",
+                            "letters",
+                            "tiny",
+                            "enlarge",
+                            "shrink",
+                            "glasses",
+                            "typeface",
+                            "size of text",
                         ]),
                     ),
             )
@@ -133,8 +165,20 @@ impl SettingsView {
                     )
                     .description("Instead of the welcome screen, also for sessions on SSH hosts.")
                     .topics([
-                        "startup", "launch", "boot", "resume", "restore", "continue", "previous",
+                        "startup",
+                        "launch",
+                        "boot",
+                        "resume",
+                        "restore",
+                        "continue",
+                        "previous",
                         "left off",
+                        "yesterday",
+                        "remember",
+                        "restore tabs",
+                        "welcome",
+                        "last chat",
+                        "recent",
                     ]),
                 ),
             )
@@ -170,6 +214,15 @@ impl SettingsView {
                         "equations",
                         "programming",
                         "script",
+                        "maths",
+                        "sums",
+                        "algebra",
+                        "percentages",
+                        "counting",
+                        "formula",
+                        "numbers",
+                        "square root",
+                        "plot",
                     ])
                     .keywords(["python", "monty", "calculate", "math", "code"]),
                 ),
@@ -193,8 +246,27 @@ impl SettingsView {
                             "When a chat working in the background finishes or asks something.",
                         )
                         .topics([
-                            "alert", "sound", "popup", "banner", "reminder", "message", "done",
-                            "ping", "ring", "disturb",
+                            "alert",
+                            "sound",
+                            "popup",
+                            "banner",
+                            "reminder",
+                            "message",
+                            "done",
+                            "ping",
+                            "ring",
+                            "disturb",
+                            "beep",
+                            "ding",
+                            "toast",
+                            "mute",
+                            "silence",
+                            "silent",
+                            "quiet",
+                            "finished",
+                            "inform",
+                            "interrupt",
+                            "notify",
                         ]),
                     )
                     .item(
@@ -222,6 +294,10 @@ impl SettingsView {
                             "notification",
                             "flash",
                             "icon",
+                            "bounce",
+                            "jump",
+                            "taskbar",
+                            "notify",
                         ]),
                     ),
             )
@@ -251,6 +327,12 @@ impl SettingsView {
                             "latest",
                             "release",
                             "outdated",
+                            "update",
+                            "updater",
+                            "changelog",
+                            "newest",
+                            "old version",
+                            "GitHub release",
                         ]),
                     )
                     .item(SettingItem::render(move |_, _, cx| {
@@ -311,7 +393,17 @@ impl SettingsView {
                             "freeze",
                             "broken",
                             "hang",
-                            "spy",
+                            "logs",
+                            "logging",
+                            "telemetry",
+                            "errors",
+                            "error report",
+                            "feedback",
+                            "report a problem",
+                            "diagnose",
+                            "stack trace",
+                            "trace",
+                            "not working",
                         ]),
                     )
                     .item(SettingItem::render(|_, _, cx| {

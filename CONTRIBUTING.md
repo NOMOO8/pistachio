@@ -50,6 +50,11 @@ cargo test --workspace
 ```
 
 - Add or update tests for logic changes (UI-agnostic crates make this easy).
+- **A new page, section or setting in Settings needs its search keywords**, with `.topics([…])`
+  where it is made: the words someone may type who doesn't know what it is called (other names,
+  products, what goes wrong: "beep", "mute" for Notifications). Specific ones; "file" or "model"
+  everywhere would find everything. Words a section draws itself (names in a list) go in
+  `.keywords([…])`. A test fails for what has no topics.
 - Keep commits focused, with messages that say *why*.
 - Update [docs/FEATURES.md](docs/FEATURES.md) and [CHANGELOG.md](CHANGELOG.md) for
   user-visible changes, and the documentation site's page for it (`docs/general.md` or

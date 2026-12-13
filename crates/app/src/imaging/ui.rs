@@ -38,6 +38,17 @@ pub fn page() -> SettingPage {
             "graphics",
             "design",
             "logo",
+            "picture",
+            "sketch",
+            "poster",
+            "avatar",
+            "icon",
+            "cartoon",
+            "portrait",
+            "wallpaper",
+            "Midjourney",
+            "DALL-E",
+            "render",
         ])
         .description(
             "Pictures made on this computer by the generate_image tool. Nothing comes with the \
@@ -56,6 +67,14 @@ pub fn page() -> SettingPage {
                     "memory",
                     "VRAM",
                     "speed",
+                    "video card",
+                    "Radeon",
+                    "RTX",
+                    "Apple Silicon",
+                    "CPU",
+                    "acceleration",
+                    "out of memory",
+                    "chip",
                 ])
                 .item(
                     SettingItem::render(|_, _, cx| computer_line(cx))
@@ -68,7 +87,19 @@ pub fn page() -> SettingPage {
                 .about(
                     "The image models that run on this computer: download, choose or remove one.",
                 )
-                .topics(["photo", "drawing", "art", "offline", "storage"])
+                .topics([
+                    "photo",
+                    "drawing",
+                    "art",
+                    "offline",
+                    "storage",
+                    "diffusion",
+                    "checkpoint",
+                    "weights",
+                    "LoRA",
+                    "download",
+                    "picture model",
+                ])
                 .item(
                     SettingItem::render(|_, _, cx| {
                         crate::app::online::refresh(cx);

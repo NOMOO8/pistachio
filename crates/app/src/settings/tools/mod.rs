@@ -55,6 +55,14 @@ pub(super) fn page() -> SettingPage {
             "MCP",
             "tokens",
             "cost",
+            "MCP server",
+            "plugins",
+            "browser",
+            "integrations",
+            "overhead",
+            "add a tool",
+            "remove a tool",
+            "descriptions",
         ])
         .description(
             "What the model can use in each mode, and how much of its context that takes: every \
@@ -71,6 +79,11 @@ pub(super) fn page() -> SettingPage {
                     "function",
                     "enable",
                     "disable",
+                    "browse",
+                    "internet",
+                    "switch off",
+                    "remove",
+                    "disable Python",
                 ])
                 .description("No file or shell tools: chats cannot touch your computer.")
                 .item(
@@ -103,6 +116,13 @@ pub(super) fn page() -> SettingPage {
                     "MCP",
                     "enable",
                     "disable",
+                    "commands",
+                    "files",
+                    "search files",
+                    "switch off",
+                    "remove",
+                    "create files",
+                    "run commands",
                 ])
                 .description(
                     "pi's tools and your extensions', in sessions on this computer. The optional \

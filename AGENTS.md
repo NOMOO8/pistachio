@@ -5,6 +5,7 @@ pull request.
 
 To find your way in the code, read [docs/MAP.md](docs/MAP.md): one line per crate and app folder.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how they fit together and where a new file goes.
+Anything new in Settings gets search keywords (CONTRIBUTING.md, "Before you open a pull request").
 
 ## Keep `target/` small
 

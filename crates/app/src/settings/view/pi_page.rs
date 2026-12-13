@@ -85,6 +85,14 @@ impl SettingsView {
                 "Mistral",
                 "Llama",
                 "Qwen",
+                "Grok",
+                "DeepSeek",
+                "Kimi",
+                "GLM",
+                "OpenRouter",
+                "Copilot",
+                "subscription",
+                "API",
             ])
             .group(
                 SettingGroup::new().title("pi").item(
@@ -114,6 +122,10 @@ impl SettingsView {
                         "install",
                         "version",
                         "command",
+                        "npm",
+                        "reinstall",
+                        "node",
+                        "location",
                     ]),
                 ),
             )
@@ -144,7 +156,20 @@ impl SettingsView {
                             ),
                         )
                         .description(models_hint)
-                        .topics(["default", "LLM", "AI", "GPT", "Claude", "Gemini", "smart"]),
+                        .topics([
+                            "default",
+                            "LLM",
+                            "AI",
+                            "GPT",
+                            "Claude",
+                            "Gemini",
+                            "smart",
+                            "choose a model",
+                            "switch model",
+                            "preferred",
+                            "favourite",
+                            "start",
+                        ]),
                     )
                     .item(
                         SettingItem::new(
@@ -174,6 +199,13 @@ impl SettingsView {
                             "smart",
                             "slow",
                             "quality",
+                            "think",
+                            "deeper",
+                            "faster",
+                            "smarter",
+                            "reason",
+                            "harder",
+                            "careful",
                         ]),
                     )
                     .item(SettingItem::render(move |_, _, cx| {
@@ -206,6 +238,20 @@ impl SettingsView {
                         "Anthropic",
                         "OpenRouter",
                         "billing",
+                        "DeepSeek",
+                        "Mistral",
+                        "Gemini",
+                        "self hosted",
+                        "offline",
+                        "endpoint",
+                        "base URL",
+                        "connect",
+                        "add a model",
+                        "MLX",
+                        "LiteLLM",
+                        "API token",
+                        "local LLM",
+                        "inference",
                     ])
                     .description(
                         "The servers and API keys in models.json on this computer. Sign-ins with \

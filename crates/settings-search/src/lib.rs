@@ -12,10 +12,10 @@ use std::ops::Range;
 
 use words::{Vector, Words, likeness};
 
-/// How near an entry has to be to be related. Measured on 64 searches for settings by words that
-/// are nowhere in them, and 64 words that have nothing to do with Settings: a lower one finds
-/// little more, and something for every other "pizza".
-const RELATED: f32 = 0.27;
+/// How near an entry has to be to be related. Measured on 144 searches, with words that were not
+/// among the topics then, and 51 that have nothing to do with Settings ("crossword"): 0.27 finds
+/// 3 % more, and something for three times as many of the latter.
+const RELATED: f32 = 0.36;
 /// The same when there are matches: then only what is clearly related is of use.
 const RELATED_TO_MATCHES: f32 = 0.55;
 /// Related entries shown for a query, at most.
@@ -23,18 +23,24 @@ const MAX_RELATED: usize = 5;
 /// Words that say nothing about what is looked for, when others do.
 const FILLER: &[&str] = &[
     "a",
+    "am",
     "an",
     "and",
+    "any",
     "are",
     "as",
     "at",
     "be",
     "by",
     "can",
+    "change",
+    "choose",
     "do",
     "does",
     "for",
     "from",
+    "get",
+    "have",
     "how",
     "i",
     "if",
@@ -42,25 +48,50 @@ const FILLER: &[&str] = &[
     "is",
     "it",
     "its",
+    "just",
+    "know",
+    "let",
+    "make",
     "me",
     "my",
+    "need",
     "not",
     "of",
     "on",
     "or",
+    "our",
     "pistachio",
+    "please",
+    "s",
+    "set",
+    "setting",
+    "settings",
+    "should",
     "so",
+    "some",
+    "something",
+    "t",
     "that",
     "the",
     "them",
     "then",
+    "there",
     "they",
     "this",
     "to",
+    "turn",
+    "use",
+    "want",
+    "was",
+    "we",
     "what",
     "when",
     "where",
+    "which",
+    "while",
+    "will",
     "with",
+    "would",
     "you",
     "your",
 ];
@@ -547,7 +578,7 @@ mod tests {
                 "Sandboxing & Security",
                 "What the agent can do.",
                 "",
-                "permissions, protect",
+                "permissions, protect, malware",
             ),
         ])
     }
@@ -587,7 +618,7 @@ mod tests {
     fn related_by_meaning() {
         // None of these words is in the entries.
         assert_eq!(
-            search("hacker").1.first().map(String::as_str),
+            search("ransomware").1.first().map(String::as_str),
             Some("Sandboxing & Security")
         );
         assert_eq!(
