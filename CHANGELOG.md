@@ -12,6 +12,9 @@ All notable changes to Pistachio are listed here. The format follows
   and also finds page and section titles. Below the matches, "Related" shows settings about the
   same thing in other words: "ssh" also finds Connected models, "algebra" finds Compute with
   Python. Small typos are fine. It works offline and adds 3 MB to the app.
+- **A better search on the documentation site.** Results show while you type, and each one leads
+  to the right section, not just the page. It finds other words for things ("calculator" finds
+  Python in chats) and forgives small typos.
 
 ### Fixed
 

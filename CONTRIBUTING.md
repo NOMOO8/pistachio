@@ -69,6 +69,11 @@ uv venv --python 3.14 /tmp/pistachio-docs && VIRTUAL_ENV=/tmp/pistachio-docs uv 
 /tmp/pistachio-docs/bin/sphinx-build -M html docs docs/_build -W --keep-going -n   # open docs/_build/html/index.html
 ```
 
+Its search (`docs/_static/search.js`) finds sections by their title and text by itself. **A new
+page or section also gets keywords** in `docs/search-keywords.toml`: what someone may type that
+the section doesn't say (another name, a product, what goes wrong). Renaming a section changes its
+address there too; the build fails for one that doesn't exist.
+
 ## Releasing
 
 For maintainers. Describe the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) (it

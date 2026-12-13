@@ -50,3 +50,104 @@ a.video-card-single {
   max-width: 28rem;
   margin: 1rem 0 1.5rem;
 }
+
+/* The search (search.js): its results take the place of the page. */
+.docs-search {
+  display: none;
+}
+.docs-searching .docs-search {
+  display: block;
+}
+@media (min-width: 63.01em) {
+  .docs-searching article[role="main"],
+  .docs-searching .content > footer,
+  .docs-searching .toc-drawer > *,
+  .docs-searching .back-to-top,
+  .docs-searching .view-this-page,
+  .docs-searching .edit-this-page,
+  .docs-searching .toc-overlay-icon {
+    display: none;
+  }
+}
+.docs-search-count {
+  margin: 1.5rem 0 0.5rem;
+  line-height: 1.5rem;
+  font-size: 0.92em;
+  color: var(--color-foreground-secondary);
+}
+/* Below the button for light and dark. */
+#docs-search-options {
+  clear: both;
+}
+.docs-search-result,
+.docs-search-result:visited {
+  display: block;
+  margin: 0 -0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.4rem;
+  color: var(--color-foreground-secondary);
+  text-decoration: none;
+}
+.docs-search-result:hover,
+.docs-search-result[aria-selected="true"] {
+  background: var(--color-background-hover);
+  color: var(--color-foreground-secondary);
+}
+.docs-search-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+.docs-search-title b {
+  font-weight: 500;
+  color: var(--color-brand-content);
+}
+.docs-search-title small {
+  flex: none;
+  font-size: 0.92em;
+}
+.docs-search-line {
+  display: block;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.docs-search mark {
+  border-radius: 2px;
+  background: #cfe6b4;
+  color: inherit;
+}
+.docs-search b mark {
+  background: var(--color-brand-content);
+  color: var(--color-background-primary);
+}
+body[data-theme="dark"] .docs-search-line mark {
+  background: #3d5220;
+  color: var(--color-foreground-primary);
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) .docs-search-line mark {
+    background: #3d5220;
+    color: var(--color-foreground-primary);
+  }
+}
+/* On a phone they are in the menu, in place of its links. */
+@media (max-width: 63em) {
+  .docs-search {
+    padding: 0.8rem var(--sidebar-item-spacing-horizontal);
+    font-size: 0.9rem;
+  }
+  .docs-search-count {
+    margin-top: 0;
+  }
+  .docs-searching .sidebar-tree {
+    display: none;
+  }
+  .docs-search-title {
+    display: block;
+  }
+  .docs-search-title small {
+    display: block;
+  }
+}
