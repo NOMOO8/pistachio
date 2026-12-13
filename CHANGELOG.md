@@ -6,6 +6,8 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-13
+
 ### Added
 
 - **A better search in Settings.** It lists every result from all pages, not one page at a time,
@@ -1489,7 +1491,8 @@ chats, skills and model management. Changes since the last private build:
 - A corrupt `hosts.json` is kept as a backup.
 - A remembered terminal height can no longer squeeze out the chat.
 
-[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/seba2390/pistachio/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/seba2390/pistachio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/seba2390/pistachio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/seba2390/pistachio/compare/v0.7.9...v0.8.0
