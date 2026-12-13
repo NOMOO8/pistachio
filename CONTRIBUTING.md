@@ -178,6 +178,7 @@ script/set-version.sh 0.5.0              # bump the version (Cargo.toml, Cargo.l
 script/update-searxng.sh                 # move the pins of the SearXNG the app can download
 script/update-parsers.sh                 # move the pins of the document parsers the app can download
 script/update-local-models.sh <radar>    # copy the local-model catalog from a local-llm-radar checkout
+script/make-word-vectors.py              # rebuild the word table the search in Settings uses
 script/update-tokenrouter.py             # what public lists say of TokenRouter's models (no key)
 script/release.sh 0.5.0 --docs-review <file>   # release a version (see Releasing)
 script/ci-build.sh --release --locked    # CI: a build with resource samples and timings (see CI and release builds)

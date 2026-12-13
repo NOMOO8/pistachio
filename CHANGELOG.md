@@ -6,6 +6,13 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A better search in Settings.** It lists every result from all pages, not one page at a time,
+  and also finds page and section titles. Below the matches, "Related" shows settings about the
+  same thing in other words: "ssh" also finds Connected models, "algebra" finds Compute with
+  Python. Small typos are fine. It works offline and adds 3 MB to the app.
+
 ### Fixed
 
 - **Install notes.** The Homebrew cask, the Linux installer and the `.deb` description no longer

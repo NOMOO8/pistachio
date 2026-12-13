@@ -26,33 +26,64 @@ use widgets::{AppIcon, QuietButton as _};
 pub fn page() -> SettingPage {
     SettingPage::new("Image generation")
         .icon(AppIcon::Image)
+        .topics([
+            "photo",
+            "draw",
+            "drawing",
+            "art",
+            "artwork",
+            "paint",
+            "painting",
+            "illustration",
+            "graphics",
+            "design",
+            "logo",
+        ])
         .description(
             "Pictures made on this computer by the generate_image tool. Nothing comes with the \
              app: download a model below, then turn the tool on in Settings → Tools, for chats, \
              Code sessions or both. Pictures never leave this computer.",
         )
         .group(
-            SettingGroup::new().title("This computer").item(
-                SettingItem::render(|_, _, cx| computer_line(cx))
-                    .keywords(["engine", "graphics", "GPU", "Metal", "CUDA", "Vulkan"]),
-            ),
+            SettingGroup::new()
+                .title("This computer")
+                .about("What pictures are made with here: the graphics processor and the engine.")
+                .topics([
+                    "hardware",
+                    "Nvidia",
+                    "AMD",
+                    "graphics card",
+                    "memory",
+                    "VRAM",
+                    "speed",
+                ])
+                .item(
+                    SettingItem::render(|_, _, cx| computer_line(cx))
+                        .keywords(["engine", "graphics", "GPU", "Metal", "CUDA", "Vulkan"]),
+                ),
         )
         .group(
-            SettingGroup::new().title("Models").item(
-                SettingItem::render(|_, _, cx| {
-                    crate::app::online::refresh(cx);
-                    model_rows(cx)
-                })
-                .keywords([
-                    "image",
-                    "picture",
-                    "SD-Turbo",
-                    "FLUX",
-                    "Z-Image",
-                    "Qwen-Image",
-                    "stable diffusion",
-                ]),
-            ),
+            SettingGroup::new()
+                .title("Models")
+                .about(
+                    "The image models that run on this computer: download, choose or remove one.",
+                )
+                .topics(["photo", "drawing", "art", "offline", "storage"])
+                .item(
+                    SettingItem::render(|_, _, cx| {
+                        crate::app::online::refresh(cx);
+                        model_rows(cx)
+                    })
+                    .keywords([
+                        "image",
+                        "picture",
+                        "SD-Turbo",
+                        "FLUX",
+                        "Z-Image",
+                        "Qwen-Image",
+                        "stable diffusion",
+                    ]),
+                ),
         )
 }
 

@@ -19,7 +19,6 @@ log.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
-insta.workspace = true
 futures = { workspace = true, features = ["executor"] }
 
 [lints]

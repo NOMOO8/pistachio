@@ -16,12 +16,35 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
     let weak = weak.clone();
     SettingPage::new("Projects & file sharing")
         .icon(AppIcon::Share)
+        .topics([
+            "collaborate",
+            "collaboration",
+            "team",
+            "colleagues",
+            "coworkers",
+            "friends",
+            "people",
+            "invite",
+            "members",
+            "sync",
+            "cloud",
+            "folder",
+            "family",
+            "partner",
+            "boss",
+            "share",
+        ])
         .description(
             "Shared projects keep their files on a device of yours, or in your Google Drive.",
         )
         .group(
             SettingGroup::new()
                 .title("On your devices")
+                .about("This computer and your saved SSH connections, with file sharing on or off.")
+                .topics([
+                    "ssh", "remote", "server", "host", "machine", "laptop", "NAS", "storage",
+                    "disk", "sync", "home",
+                ])
                 .item(SettingItem::render(move |_, _, cx| servers(&weak, cx))),
         )
         .group(
@@ -36,6 +59,17 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
                 )
                 .keywords([
                     "google", "sign in", "sign out", "log out", "account", "drive",
+                ])
+                .topics([
+                    "login",
+                    "password",
+                    "credentials",
+                    "cloud",
+                    "backup",
+                    "Dropbox",
+                    "email",
+                    "Gmail",
+                    "storage",
                 ]),
             ),
         )

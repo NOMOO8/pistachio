@@ -732,6 +732,13 @@ change is saved right away. Small π signs drift behind its pages and move out o
 mouse. Picking a section in the sidebar scrolls to it, and its heading glows for a moment. Lists on
 the Sandboxing & Security page light up under the pointer and scroll by themselves.
 
+- **Search in Settings** lists results from all pages: page, section and setting titles first,
+  then keywords and descriptions, with small typos put right. Below them, "Related" lists what is
+  about the same thing in other words. That comes from the topics each section has in the code
+  (`.topics([…])`; a test fails when one has none) and a 3 MB table of word meanings in the app
+  (`crates/settings-search`), so it works offline. The keyword a result was found by is next to its
+  title when nothing else on the row shows why. A result opens its page at that place, with the
+  way back to the results above it.
 - **General:** theme (follow the system, light or dark), code colors (the syntax palette for
   code in chat, diffs, skills and `models.json`, with a live preview), the working indicator's
   style (with a live preview), text size (scales the interface),

@@ -1,18 +1,18 @@
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use crate::{
-    Icon, IconName, Sizable, Size, StyledExt,
+    ActiveTheme as _, Icon, IconName, Sizable, Size, StyledExt, h_flex, v_flex,
     empty::{Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle},
     group_box::GroupBoxVariant,
     h_resizable,
     input::{Escape, Input, InputState},
     resizable_panel,
-    setting::SettingPage,
+    setting::{OpenResult, SettingPage, SettingsSearch},
     sidebar::{Sidebar, SidebarMenu, SidebarMenuItem},
 };
 use gpui::{
     App, AppContext as _, Axis, ElementId, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, StyleRefinement, Styled, Window, container_query, div,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, container_query, div,
     prelude::FluentBuilder as _, px, relative,
 };
 use rust_i18n::t;
@@ -42,6 +42,8 @@ pub struct Settings {
     sidebar_style: StyleRefinement,
     default_selected_index: SelectIndex,
     header_style: StyleRefinement,
+    // Pistachio: the app's own search, in place of the filter.
+    search: Option<Rc<dyn SettingsSearch>>,
 }
 
 impl Settings {
@@ -57,7 +59,15 @@ impl Settings {
             sidebar_style: StyleRefinement::default(),
             default_selected_index: SelectIndex::default(),
             header_style: StyleRefinement::default(),
+            search: None,
         }
+    }
+
+    /// Pistachio: what is typed in the search field goes to `search`, which lists its results,
+    /// in place of filtering the pages.
+    pub fn search(mut self, search: Rc<dyn SettingsSearch>) -> Self {
+        self.search = Some(search);
+        self
     }
 
     /// Set the width of the sidebar, default is `250px`.
@@ -115,15 +125,52 @@ impl Settings {
         state: &Entity<SettingsState>,
         filter: &SettingsFilter,
         options: &RenderOptions,
+        found: Option<usize>,
         window: &mut Window,
         cx: &mut App,
     ) -> gpui::AnyElement {
+        // Pistachio: the results of the app's own search, until one is opened.
+        let mut highlight = None;
+        let mut query = state.read(cx).search_input.read(cx).value();
+        if let Some(search) = &self.search {
+            if found.is_some() && !state.read(cx).is_open(&query) {
+                let open: OpenResult = {
+                    let (state, query) = (state.clone(), query);
+                    Rc::new(move |index, cx| {
+                        state.update(cx, |state, cx| {
+                            state.open(index, query.clone());
+                            cx.notify();
+                        });
+                    })
+                };
+                return search.results(open, window, cx);
+            }
+            highlight = found.map(|_| search.clone());
+            // Every setting of the page is shown.
+            query = SharedString::default();
+        }
+
         let page_ix = state.read(cx).selected_index.page_ix;
         if let Some(page) = self.pages.get(page_ix)
             && !filter.groups[page_ix].is_empty()
         {
-            return page
-                .render(page_ix, &filter.groups[page_ix], state, options, window, cx)
+            let page = page
+                .render(
+                    page_ix,
+                    &filter.groups[page_ix],
+                    &query,
+                    &highlight,
+                    state,
+                    options,
+                    window,
+                    cx,
+                )
+                .into_any_element();
+            let Some(found) = found else { return page };
+            return v_flex()
+                .size_full()
+                .child(Self::render_back(found, state, cx))
+                .child(div().flex_1().min_h_0().w_full().child(page))
                 .into_any_element();
         }
 
@@ -136,6 +183,31 @@ impl Settings {
         }
 
         div().into_any_element()
+    }
+
+    /// Pistachio: the way from an opened page back to the `found` results.
+    fn render_back(found: usize, state: &Entity<SettingsState>, cx: &App) -> impl IntoElement {
+        let state = state.clone();
+        h_flex()
+            .id("settings-back-to-results")
+            .debug_selector(|| "settings-back-to-results".into())
+            .flex_none()
+            .w_full()
+            .px_4()
+            .pt_3()
+            .gap_2()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .cursor_pointer()
+            .hover(|this| this.text_color(cx.theme().foreground))
+            .child(Icon::new(IconName::ArrowLeft).small())
+            .child(result_count(found))
+            .on_click(move |_, _, cx| {
+                state.update(cx, |state, cx| {
+                    state.opened = None;
+                    cx.notify();
+                });
+            })
     }
 
     fn render_no_results() -> impl IntoElement {
@@ -155,6 +227,7 @@ impl Settings {
         &self,
         state: &Entity<SettingsState>,
         filter: &SettingsFilter,
+        found: Option<&[usize]>,
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
@@ -190,13 +263,27 @@ impl Settings {
                     .child(Input::new(&search_input).prefix(IconName::Search)),
             )
             .child(
-                SidebarMenu::new().children(filter.visible_pages().map(|page_ix| {
+                // Pistachio: with the app's own search, the pages it found something on.
+                SidebarMenu::new().children(filter.visible_pages().filter(|&page_ix| {
+                    found.is_none_or(|found| {
+                        found[page_ix] > 0 || found.iter().all(|count| *count == 0)
+                    })
+                }).map(|page_ix| {
                     let page = &self.pages[page_ix];
                     let groups = &filter.groups[page_ix];
                     let is_page_active = selected_index.page_ix == page_ix
                         && (selected_index.group_ix.is_none() || groups.len() == 1);
                     // Going to a page opens its groups; clicking the title of
                     // the page on display again folds or unfolds them.
+                    // Pistachio: while results are listed, no page is on display.
+                    let is_listing =
+                        found.is_some() && !state.read(cx).is_open(&search_input.read(cx).value());
+                    let is_page_active = if found.is_some() {
+                        !is_listing && selected_index.page_ix == page_ix
+                    } else {
+                        is_page_active
+                    };
+                    let count = found.map_or(0, |found| found[page_ix]);
                     let is_page_shown = selected_index.page_ix == page_ix;
                     SidebarMenuItem::new(page.title.clone())
                         .click_to_open(!is_page_shown)
@@ -206,8 +293,19 @@ impl Settings {
                         .active(is_page_active)
                         .on_click({
                             let state = state.clone();
+                            let is_searching = found.is_some();
                             move |_, _, cx| {
                                 state.update(cx, |state, cx| {
+                                    if is_searching {
+                                        let query = state.search_input.read(cx).value();
+                                        let index = SelectIndex {
+                                            page_ix,
+                                            group_ix: None,
+                                        };
+                                        state.open(index, query);
+                                        cx.notify();
+                                        return;
+                                    }
                                     state.selected_index = SelectIndex {
                                         page_ix,
                                         ..Default::default()
@@ -217,7 +315,15 @@ impl Settings {
                                 })
                             }
                         })
-                        .when(groups.len() > 1, |this| {
+                        .when(count > 0, |this| {
+                            this.suffix(move |_, cx| {
+                                div()
+                                    .text_xs()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(count.to_string())
+                            })
+                        })
+                        .when(groups.len() > 1 && found.is_none(), |this| {
                             this.children(
                                 groups
                                     .iter()
@@ -318,6 +424,35 @@ pub(super) struct SettingsState {
     pub(super) search_input: Entity<InputState>,
     /// Pistachio: the group last picked in the sidebar, whose title glows for a moment.
     pub(super) flash: Option<GroupFlash>,
+    /// Pistachio: the query a result of which is open; the results of another are listed.
+    opened: Option<SharedString>,
+}
+
+impl SettingsState {
+    fn is_open(&self, query: &SharedString) -> bool {
+        self.opened.as_ref() == Some(query)
+    }
+
+    /// Pistachio: opens a result of `query`, as a click in the sidebar does.
+    fn open(&mut self, index: SelectIndex, query: SharedString) {
+        self.opened = Some(query);
+        self.selected_index = index;
+        // A page opens at its top.
+        self.deferred_scroll_group_ix = Some(index.group_ix.unwrap_or(0));
+        self.flash = index.group_ix.map(|group_ix| GroupFlash {
+            page_ix: index.page_ix,
+            group_ix,
+            at: std::time::Instant::now(),
+        });
+    }
+}
+
+/// Pistachio: "1 result", "9 results".
+pub fn result_count(count: usize) -> SharedString {
+    match count {
+        1 => "1 result".into(),
+        count => format!("{count} results").into(),
+    }
 }
 
 /// Pistachio: a group picked in the sidebar; its title glows for [`GroupFlash::DURATION`].
@@ -469,6 +604,7 @@ impl RenderOnce for Settings {
                 // Pistachio: a section to start on is scrolled to, as if picked in the sidebar.
                 deferred_scroll_group_ix: self.default_selected_index.group_ix,
                 flash: None,
+                opened: None,
             }
         });
 
@@ -484,7 +620,16 @@ impl RenderOnce for Settings {
         }
 
         let query = search_input.read(cx).value();
-        let filter = SettingsFilter::new(&self.pages, &query, cx);
+        // Pistachio: the app's own search leaves the pages as they are.
+        let found = self
+            .search
+            .as_ref()
+            .filter(|_| !query.trim().is_empty())
+            .map(|search| search.search(&query, &self.pages, cx));
+        let filter = match self.search {
+            Some(_) => SettingsFilter::new(&self.pages, "", cx),
+            None => SettingsFilter::new(&self.pages, &query, cx),
+        };
         let previous = state.read(cx).selected_index;
         let selected = filter.selected_index(previous);
         if selected.page_ix != previous.page_ix || selected.group_ix != previous.group_ix {
@@ -498,8 +643,9 @@ impl RenderOnce for Settings {
             .with_group_variant(self.group_variant);
         let sidebar_size_range = self.sidebar_size_range.clone();
         let sidebar = self
-            .render_sidebar(&state, &filter, window, cx)
+            .render_sidebar(&state, &filter, found.as_deref(), window, cx)
             .into_any_element();
+        let found = found.map(|found| found.iter().sum());
 
         h_resizable(self.id.clone())
             .child(
@@ -515,7 +661,7 @@ impl RenderOnce for Settings {
                     } else {
                         Axis::Horizontal
                     });
-                    self.render_active_page(&state, &filter, &options, window, cx)
+                    self.render_active_page(&state, &filter, &options, found, window, cx)
                 })),
             )
     }

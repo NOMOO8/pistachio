@@ -8395,7 +8395,6 @@ version = "0.8.2"
 dependencies = [
  "async-channel",
  "futures",
- "insta",
  "log",
  "platform",
  "pretty_assertions",
@@ -8510,9 +8509,11 @@ dependencies = [
  "searxng",
  "serde",
  "serde_json",
+ "settings-search",
  "sha2 0.11.1",
  "shell-env",
  "sherpa-onnx",
+ "similar",
  "smallvec",
  "tempfile",
  "term",
@@ -10435,6 +10436,13 @@ checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
  "base16ct",
  "serde",
+]
+
+[[package]]
+name = "settings-search"
+version = "0.8.2"
+dependencies = [
+ "pretty_assertions",
 ]
 
 [[package]]

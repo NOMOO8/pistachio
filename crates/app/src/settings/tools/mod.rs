@@ -45,6 +45,17 @@ use texts::{editable_text, model_text};
 pub(super) fn page() -> SettingPage {
     SettingPage::new("Tools")
         .icon(AppIcon::Wrench)
+        .topics([
+            "function",
+            "capability",
+            "ability",
+            "plugin",
+            "addon",
+            "extension",
+            "MCP",
+            "tokens",
+            "cost",
+        ])
         .description(
             "What the model can use in each mode, and how much of its context that takes: every \
              tool's description goes along with each message. Changes apply to conversations \
@@ -53,6 +64,14 @@ pub(super) fn page() -> SettingPage {
         .group(
             SettingGroup::new()
                 .title("Chat")
+                .topics([
+                    "web search",
+                    "calculator",
+                    "image",
+                    "function",
+                    "enable",
+                    "disable",
+                ])
                 .description("No file or shell tools: chats cannot touch your computer.")
                 .item(
                     SettingItem::render(|_, window, cx| section(Mode::Chat, window, cx)).keywords(
@@ -71,6 +90,20 @@ pub(super) fn page() -> SettingPage {
         .group(
             SettingGroup::new()
                 .title("Code")
+                .topics([
+                    "shell",
+                    "terminal",
+                    "console",
+                    "command line",
+                    "file",
+                    "programming",
+                    "plugin",
+                    "addon",
+                    "extension",
+                    "MCP",
+                    "enable",
+                    "disable",
+                ])
                 .description(
                     "pi's tools and your extensions', in sessions on this computer. The optional \
                      ones are off until you turn them on; the sandbox checks them like read. \

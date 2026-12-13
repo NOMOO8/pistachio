@@ -9,6 +9,7 @@ mod documents;
 mod file_sharing;
 mod local_search;
 mod models;
+mod search;
 mod security;
 mod tools;
 pub mod view;

@@ -11,7 +11,7 @@ use crate::{
     group_box::{GroupBox, GroupBoxVariant, GroupBoxVariants},
     h_flex,
     label::Label,
-    setting::{RenderOptions, SettingItem},
+    setting::{RenderOptions, SettingItem, search::{Highlight, highlighted}},
     v_flex,
 };
 
@@ -36,6 +36,11 @@ pub struct SettingGroup {
     pub(super) title: Option<SharedString>,
     pub(super) description: Option<SharedString>,
     pub(super) items: Vec<SettingItem>,
+    // Pistachio: for the app's own search.
+    pub(super) search_title: Option<SharedString>,
+    pub(super) about: Option<SharedString>,
+    pub(super) keywords: Vec<SharedString>,
+    pub(super) topics: Vec<SharedString>,
 }
 
 impl Styled for SettingGroup {
@@ -54,7 +59,45 @@ impl SettingGroup {
             title: None,
             description: None,
             items: Vec::new(),
+            search_title: None,
+            about: None,
+            keywords: Vec::new(),
+            topics: Vec::new(),
         }
+    }
+
+    /// Pistachio: what the search calls a group whose title is an element of its own.
+    pub fn search_title(mut self, title: impl Into<SharedString>) -> Self {
+        self.search_title = Some(title.into());
+        self
+    }
+
+    /// Pistachio: what the search says of the group when its description doesn't show why it
+    /// was found, or it has none.
+    pub fn about(mut self, about: impl Into<SharedString>) -> Self {
+        self.about = Some(about.into());
+        self
+    }
+
+    /// Pistachio: words the group shows that the search can't read (names in a list).
+    pub fn keywords<I, S>(mut self, keywords: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<SharedString>,
+    {
+        self.keywords = keywords.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Pistachio: what the group is about, in words it does not show: the search lists it as
+    /// related.
+    pub fn topics<I, S>(mut self, topics: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<SharedString>,
+    {
+        self.topics = topics.into_iter().map(Into::into).collect();
+        self
     }
 
     /// Set the label of the setting group, default is None.
@@ -127,6 +170,7 @@ impl SettingGroup {
     pub(crate) fn render(
         self,
         query: &str,
+        highlight: &Highlight,
         options: &RenderOptions,
         window: &mut Window,
         cx: &mut App,
@@ -140,7 +184,7 @@ impl SettingGroup {
                 let muted = cx.theme().muted_foreground;
                 let foreground = cx.theme().foreground;
                 // A size up from the text around it, so sections stand apart.
-                let heading = div().text_lg().child(title);
+                let heading = div().text_lg().child(highlighted(title, highlight, cx));
                 // The letters brighten to white with a faint haze around them, then fade back.
                 let heading = match options.flash() {
                     Some(progress) => {
@@ -173,7 +217,7 @@ impl SettingGroup {
                 if item.is_match(&query, cx) {
                     Some(
                         item.clone()
-                            .render_item(&options.with_item_ix(item_ix), window, cx),
+                            .render_item(&options.with_item_ix(item_ix), highlight, window, cx),
                     )
                 } else {
                     None

@@ -367,3 +367,160 @@ fn an_installed_searxng_is_used(cx: &mut TestAppContext) {
     assert_eq!(service(cx), (BackendKind::Duckduckgo, false));
     assert!(!dir.path().join("searxng").exists());
 }
+
+/// The titles of what `query` finds in Settings: the matches, and what is related.
+fn found(query: &str, cx: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
+    let entries = searchable(cx);
+    let index = settings_search::Index::new(entries);
+    let hits = index.search(query).hits;
+    let titles = |related| {
+        hits.iter()
+            .filter(|hit| hit.related == related)
+            .map(|hit| index.entries()[hit.entry].title.clone())
+            .collect()
+    };
+    (titles(false), titles(true))
+}
+
+/// Everything in Settings that can be found.
+fn searchable(cx: &mut VisualTestContext) -> Vec<settings_search::Entry> {
+    cx.update(|window, cx| {
+        let root = window.root::<Root>().flatten().unwrap();
+        let view = root.read(cx).view().clone();
+        let view = view.downcast::<SettingsView>().unwrap();
+        let pages = view.read(cx).pages(&view.downgrade(), cx);
+        pages
+            .iter()
+            .enumerate()
+            .flat_map(|(page_ix, page)| page.texts(page_ix, cx))
+            .map(|text| super::super::search::entry(&text))
+            .collect()
+    })
+}
+
+/// A page, section or setting without topics is found only by the words it shows.
+#[gpui_kit::test]
+fn everything_in_settings_has_topics(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let cx = open(dir.path(), cx);
+    let without: Vec<_> = searchable(cx)
+        .into_iter()
+        .filter(|entry| entry.topics.is_empty())
+        .map(|entry| format!("{} › {}", entry.page, entry.title))
+        .collect();
+    assert!(
+        without.is_empty(),
+        "say what these are about, in words people may look for, with `.topics([…])`: {without:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn the_search_finds_sections_by_their_titles_and_by_what_they_are_about(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let cx = open(dir.path(), cx);
+    let (matches, related) = found("ssh", cx);
+    assert_eq!(
+        matches[..3],
+        [
+            "SSH connections",
+            "Connect saved connections at start",
+            "Saved connections"
+        ]
+    );
+    assert_eq!(
+        related,
+        ["Connected models", "On your devices", "Git and GitHub"]
+    );
+    assert_eq!(found("dark mode", cx).1, [""; 0]);
+    for (query, first) in [
+        ("dark mode", "Theme"),
+        ("notificatons", "Notifications"),
+        ("pdf", "Parser"),
+    ] {
+        assert_eq!(found(query, cx).0.first().unwrap(), first, "{query}");
+    }
+    // Words that are nowhere in Settings, nor in its topics.
+    for (query, title) in [
+        ("algebra", "Compute with Python"),
+        ("ransomware", "Sandboxing & Security"),
+        ("typeface", "Text size"),
+    ] {
+        let (matches, related) = found(query, cx);
+        assert!(
+            matches.is_empty() && related.iter().any(|found| found == title),
+            "{query}: {matches:?}, {related:?}"
+        );
+    }
+}
+
+/// Typing lists the results; one opens its page with a way back; clearing leaves that page.
+#[gpui_kit::test]
+fn a_result_opens_its_page_and_back_lists_them_again(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let cx = open(dir.path(), cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1100.), gpui_kit::px(900.)));
+    cx.run_until_parked();
+    // The search field, at the top of the list of pages.
+    cx.simulate_click(
+        gpui_kit::point(gpui_kit::px(120.), gpui_kit::px(28.)),
+        gpui_kit::Modifiers::default(),
+    );
+    cx.simulate_input("ssh");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-results").is_some());
+    let result = cx
+        .debug_bounds("result: Projects & file sharing: On your devices")
+        .expect("a related section is listed");
+
+    cx.simulate_click(result.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-results").is_none());
+    let back = cx
+        .debug_bounds("settings-back-to-results")
+        .expect("a way back");
+
+    cx.simulate_click(back.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-results").is_some());
+    assert!(cx.debug_bounds("settings-back-to-results").is_none());
+
+    cx.simulate_click(
+        gpui_kit::point(gpui_kit::px(120.), gpui_kit::px(28.)),
+        gpui_kit::Modifiers::default(),
+    );
+    cx.simulate_keystrokes("escape");
+    cx.simulate_input("zzxqy");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-no-results").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-no-results").is_none());
+    assert!(cx.debug_bounds("settings-results").is_none());
+}
+
+/// A related result says which keyword it was found by, when nothing else on its row does.
+#[gpui_kit::test]
+fn a_result_shows_the_keyword_it_was_found_by(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let cx = open(dir.path(), cx);
+    let index = settings_search::Index::new(searchable(cx));
+    let keyword = |query: &str, title: &str| {
+        let hit = index
+            .search(query)
+            .hits
+            .into_iter()
+            .find(|hit| index.entries()[hit.entry].title == title);
+        hit.unwrap_or_else(|| panic!("{query} finds {title}"))
+            .keyword
+    };
+    assert_eq!(
+        keyword("password", "Google account").as_deref(),
+        Some("password")
+    );
+    // By meaning: the nearest of its topics.
+    assert_eq!(
+        keyword("algebra", "Compute with Python").as_deref(),
+        Some("math")
+    );
+    assert_eq!(keyword("ssh", "SSH connections"), None);
+}

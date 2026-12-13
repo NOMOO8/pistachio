@@ -33,6 +33,7 @@ relay = { path = "crates/relay" }
 remote = { path = "crates/remote" }
 sandbox = { path = "crates/sandbox" }
 searxng = { path = "crates/searxng" }
+settings-search = { path = "crates/settings-search" }
 shell-env = { path = "crates/shell-env" }
 transcript = { path = "crates/transcript" }
 titles = { path = "crates/titles" }

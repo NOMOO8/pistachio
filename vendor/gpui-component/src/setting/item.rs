@@ -10,6 +10,7 @@ use crate::{
     label::Label,
     setting::{
         AnySettingField, ElementField, RenderOptions,
+        search::{Highlight, highlighted},
         fields::{
             BoolField, DropdownField, NumberField, ResetHandler, SettingFieldRender, StringField,
         },
@@ -26,6 +27,8 @@ pub enum SettingItem {
         title: SharedString,
         description: Option<Text>,
         keywords: Vec<SharedString>,
+        // Pistachio: what it is about, for the app's own search.
+        topics: Vec<SharedString>,
         layout: Axis,
         disabled: bool,
         field: Rc<dyn AnySettingField>,
@@ -54,6 +57,7 @@ impl SettingItem {
             layout: Axis::Horizontal,
             disabled: false,
             keywords: Vec::new(),
+            topics: Vec::new(),
             field: Rc::new(field),
         }
     }
@@ -118,6 +122,20 @@ impl SettingItem {
         match &mut self {
             SettingItem::Item { keywords: k, .. } => *k = keywords,
             SettingItem::Element { keywords: k, .. } => *k = keywords,
+        }
+        self
+    }
+
+    /// Pistachio: what the setting is about, in words it does not show. The app's own search
+    /// lists it as related. Only applies to [`SettingItem::Item`]: the sections of custom
+    /// elements have their own ([`super::SettingGroup::topics`]).
+    pub fn topics<I, S>(mut self, topics: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<SharedString>,
+    {
+        if let SettingItem::Item { topics: t, .. } = &mut self {
+            *t = topics.into_iter().map(Into::into).collect();
         }
         self
     }
@@ -253,6 +271,7 @@ impl SettingItem {
     pub(super) fn render_item(
         self,
         options: &RenderOptions,
+        highlight: &Highlight,
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
@@ -299,8 +318,20 @@ impl SettingItem {
                                         this.w_full()
                                     }
                                 })
-                                .child(Label::new(title.clone()).text_sm())
+                                .map(|this| match highlight {
+                                    // Pistachio: what the search matched is in color.
+                                    Some(_) => this.child(
+                                        div()
+                                            .text_sm()
+                                            .child(highlighted(title.clone(), highlight, cx)),
+                                    ),
+                                    None => this.child(Label::new(title.clone()).text_sm()),
+                                })
                                 .when_some(description, |this, description| {
+                                    let description = match description {
+                                        Text::String(text) => highlighted(text, highlight, cx),
+                                        text => text.into_any_element(),
+                                    };
                                     this.child(
                                         div()
                                             .size_full()
