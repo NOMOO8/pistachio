@@ -9,11 +9,10 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::hosts::devices::Device;
 use widgets::{AppIcon, FadingText, QuietButton as _};
 
-/// What a row of the list does when clicked.
-pub type OnDevice = Rc<dyn Fn(Device, &mut Window, &mut App)>;
+/// What a row of the list does with its device when clicked.
+pub type OnDevice<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
 
 /// What "Add device" does.
 pub type OnAdd = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -59,11 +58,13 @@ pub fn choice_card(
 }
 
 /// One's other devices (`None` while they are looked for), to open, in one list that ends with
-/// "Add device". `detail` says more about a device, after its name.
-pub fn device_list(
-    known: Option<&[Device]>,
-    detail: impl Fn(&Device) -> SharedString,
-    on_open: OnDevice,
+/// "Add device". `name` is what a device is called, and `detail` says more about it, after its
+/// name.
+pub fn device_list<T: Clone + 'static>(
+    known: Option<&[T]>,
+    name: impl Fn(&T) -> String,
+    detail: impl Fn(&T) -> SharedString,
+    on_open: OnDevice<T>,
     on_add: OnAdd,
     cx: &App,
 ) -> Div {
@@ -83,8 +84,8 @@ pub fn device_list(
         ),
         Some(known) => {
             for (ix, device) in known.iter().enumerate() {
-                let selector = format!("known:{}", device.label);
-                let name = device.label.clone();
+                let name = name(device);
+                let selector = format!("known:{name}");
                 let detail = detail(device);
                 let device = device.clone();
                 let on_open = on_open.clone();
@@ -145,14 +146,4 @@ pub fn device_list(
                 .overflow_hidden()
                 .children(rows),
         )
-}
-
-/// What a saved host is, after its name: its host's name or that it is over SSH, and its
-/// address.
-pub fn host_detail(device: &Device) -> SharedString {
-    match (&device.host_label, &device.host) {
-        (Some(host), _) => format!("{host} · {}", device.address).into(),
-        (None, Some(_)) => format!("SSH · {}", device.address).into(),
-        (None, None) => device.address.clone().into(),
-    }
 }

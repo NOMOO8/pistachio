@@ -28,6 +28,16 @@ pub struct Device {
     pub provider: Option<String>,
 }
 
+/// What a saved host is, after its name: its host's name or that it is over SSH, and its
+/// address.
+pub fn host_detail(device: &Device) -> String {
+    match (&device.host_label, &device.host) {
+        (Some(host), _) => format!("{host} · {}", device.address),
+        (None, Some(_)) => format!("SSH · {}", device.address),
+        (None, None) => device.address.clone(),
+    }
+}
+
 /// The addresses of a provider's servers: its own and its models'.
 pub fn addresses(provider: &ProviderInfo) -> Vec<String> {
     let mut urls: Vec<String> = provider

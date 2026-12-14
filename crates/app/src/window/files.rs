@@ -153,7 +153,7 @@ impl MainWindow {
                     return;
                 }
                 let count = files.len();
-                let size = crate::models::store::size_label(bytes);
+                let size = crate::ui::download::size_label(bytes);
                 let more = if cut {
                     format!(" (the first {count}; the folder has more)")
                 } else {

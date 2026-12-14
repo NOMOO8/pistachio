@@ -357,16 +357,18 @@ impl ModelsDialog {
     /// list that ends with adding another.
     fn render_known(&self, cx: &mut Context<Self>) -> Div {
         let this = cx.entity().downgrade();
-        let open: crate::ui::devices::OnDevice = Rc::new(move |device, window, cx| {
-            let _ = this.update(cx, |this, cx| this.open_device(device, false, window, cx));
-        });
+        let open: crate::ui::devices::OnDevice<devices::Device> =
+            Rc::new(move |device, window, cx| {
+                let _ = this.update(cx, |this, cx| this.open_device(device, false, window, cx));
+            });
         let this = cx.entity().downgrade();
         let add = Rc::new(move |window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| this.add_device(window, cx));
         });
         crate::ui::devices::device_list(
             self.known.as_deref(),
-            crate::ui::devices::host_detail,
+            |device| device.label.clone(),
+            |device| devices::host_detail(device).into(),
             open,
             add,
             cx,

@@ -12,10 +12,22 @@ use gpui_kit::{
     App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window, div, px,
 };
 
-use crate::models::store::size_label;
 use widgets::dialog::open_form_dialog;
 use widgets::theme::palette;
 use widgets::{AppIcon, QuietButton as _};
+
+/// `94 KB`, `639 MB`, `1.0 GB`.
+#[allow(clippy::cast_precision_loss)] // display only
+pub fn size_label(bytes: u64) -> String {
+    let mb = bytes as f64 / 1_000_000.;
+    if mb >= 1000. {
+        format!("{:.1} GB", mb / 1000.)
+    } else if bytes > 0 && mb < 1. {
+        format!("{:.0} KB", mb * 1000.)
+    } else {
+        format!("{mb:.0} MB")
+    }
+}
 
 /// One thing that is downloaded.
 pub struct Part {
@@ -580,5 +592,11 @@ mod tests {
             assert!(!is_open(cx), "{answer}");
             assert_eq!(started.get(), times, "{answer}");
         }
+    }
+
+    #[test]
+    fn size_labels() {
+        assert_eq!(super::size_label(670_576_784), "671 MB");
+        assert_eq!(super::size_label(1_036_613_791), "1.0 GB");
     }
 }

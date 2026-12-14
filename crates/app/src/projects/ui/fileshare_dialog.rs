@@ -14,7 +14,7 @@ use remote::fileshare::{FileshareSettings, FileshareStatus};
 use crate::hosts::devices::{self, Device};
 use crate::hosts::ui::{AddHost, AddHostEvent};
 use crate::projects::hosted::{self, Server};
-use crate::ui::devices::{choice_card, device_list, host_detail};
+use crate::ui::devices::{choice_card, device_list};
 use widgets::{AppIcon, FadingText, QuietButton as _};
 
 pub enum FileshareDialogEvent {
@@ -442,7 +442,7 @@ impl FileshareDialog {
 
     fn render_other(&self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
-        let open: crate::ui::devices::OnDevice = Rc::new(move |device, window, cx| {
+        let open: crate::ui::devices::OnDevice<Device> = Rc::new(move |device, window, cx| {
             let _ = this.update(cx, |this, cx| this.open(device, window, cx));
         });
         let this = cx.entity().downgrade();
@@ -454,7 +454,8 @@ impl FileshareDialog {
             .child(Self::render_top("Another device", cx))
             .child(device_list(
                 self.known.as_deref(),
-                host_detail,
+                |device| device.label.clone(),
+                |device| devices::host_detail(device).into(),
                 open,
                 add,
                 cx,

@@ -18,8 +18,9 @@ use local_models::{Choice, Progress, Setup, catalog};
 use pi_config::server;
 use remote::{HostId, Ssh};
 
-use crate::models::local::{SCAN_TIME, Scan, Status};
+use crate::models::local::{Scan, Status};
 use crate::ui::download::{Details, Part as DownloadPart, ask_to_download_and_run};
+use crate::ui::hardware::SCAN_TIME;
 use widgets::AppIcon;
 
 #[derive(Debug, Clone)]

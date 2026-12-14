@@ -11,8 +11,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::web_advanced::{Number, number};
-use crate::models::store::size_label;
 use crate::pi::document_parsers::{DocumentParsers, document_parsers, existing};
+use crate::ui::download::size_label;
 use crate::ui::download::{self, Details, Part, download_button};
 use widgets::dialog::open_form_dialog;
 use widgets::theme::palette;
