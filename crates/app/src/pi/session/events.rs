@@ -423,7 +423,7 @@ impl PiSession {
                 self.lifecycle = Lifecycle::Exited { message };
                 self.client = None;
                 // The watchers ended with pi.
-                if self.watchers.take().is_some() {
+                if self.watchers.ended() {
                     cx.emit(SessionEvent::WatchersChanged);
                 }
                 self.outgoing.stopped(self.runs_started);
@@ -474,9 +474,7 @@ impl PiSession {
                 widget_lines,
                 ..
             } if widget_key == sandbox::monitor::KEY => {
-                self.watchers = widget_lines
-                    .as_deref()
-                    .and_then(sandbox::monitor::State::parse);
+                self.watchers.set(widget_lines.as_deref());
                 cx.emit(SessionEvent::WatchersChanged);
             }
             ExtensionUiMethod::SetWidget {

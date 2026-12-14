@@ -14,6 +14,7 @@ mod prompts;
 mod spawn;
 #[cfg(test)]
 mod tests;
+mod watchers;
 mod web;
 
 pub use deepsearch::config::Mode as WebMode;
@@ -39,6 +40,7 @@ use crate::app::config::AppConfig;
 use crate::pi::recall::{Recall, Snapshot};
 use outgoing::{Outgoing, PendingPrompt, Sending};
 use shell_env::ChildEnv;
+use watchers::Watchers;
 
 #[allow(clippy::wildcard_imports)]
 pub(crate) use spawn::*;
@@ -156,10 +158,8 @@ pub struct PiSession {
     extension_status: BTreeMap<String, String>,
     /// `setWidget` blocks from extensions, shown above the composer.
     widgets: BTreeMap<String, Vec<String>>,
-    /// The `monitor` tool's watchers, from its own widget (see [`sandbox::monitor`]).
-    watchers: Option<sandbox::monitor::State>,
-    /// The Watchers tab opened by itself for this session's first watcher.
-    watchers_opened: bool,
+    /// The `monitor` tool's watchers.
+    watchers: Watchers,
     /// What waits to be sent, and pi's queue.
     outgoing: Outgoing,
     /// A suggested local model is starting, so prompts wait for it (see [`crate::models::local`]).
@@ -412,8 +412,7 @@ impl PiSession {
             commands: Vec::new(),
             extension_status: BTreeMap::new(),
             widgets: BTreeMap::new(),
-            watchers: None,
-            watchers_opened: false,
+            watchers: Watchers::default(),
             outgoing: Outgoing::default(),
             local_model: None,
             awaiting_start: false,
@@ -606,25 +605,21 @@ impl PiSession {
 
     /// The `monitor` tool's watchers, running and recently ended; `None` before the first.
     pub fn watchers(&self) -> Option<&sandbox::monitor::State> {
-        self.watchers.as_ref()
+        self.watchers.state()
     }
 
     /// Whether a watcher runs or a wake-up waits: pi must stay alive for it, also in the
     /// background.
     pub fn is_watching(&self) -> bool {
         matches!(self.lifecycle, Lifecycle::Starting | Lifecycle::Ready)
-            && self
-                .watchers
-                .as_ref()
-                .is_some_and(sandbox::monitor::State::is_active)
+            && self.watchers.is_active()
     }
 
     /// True once, when this session's first watcher started: the Watchers tab opens by itself
     /// then, and stays as the user leaves it afterwards.
     pub fn take_watchers_opening(&mut self) -> bool {
-        let first = !self.watchers_opened && self.is_watching();
-        self.watchers_opened |= first;
-        first
+        let watching = self.is_watching();
+        self.watchers.take_opening(watching)
     }
 
     /// Stops watcher `id` through the extension's command, which runs even mid-turn.
