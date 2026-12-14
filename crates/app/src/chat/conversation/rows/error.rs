@@ -52,7 +52,7 @@ pub(super) fn render_error(item: ItemId, text: &str, cx: &RowContext<'_>) -> Any
                 .min_w_0()
                 .child(
                     div()
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(cx.palette.error)
                         .child(error.title.clone()),
                 )

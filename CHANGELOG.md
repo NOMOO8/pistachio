@@ -8,6 +8,12 @@ All notable changes to Pistachio are listed here. The format follows
 
 ### Fixed
 
+- **Errors in chats are readable.** A reply that failed showed the server's raw JSON on one
+  line that ran off the side. Errors now say what went wrong in a few words ("The server
+  refused the request (400)"), then the server's own message, in plain words where it is a known
+  case ("gpt2_35m_chat can't use tools, and pi needs a model that can"). **Details** shows the
+  raw text and **Copy** copies it. A server that can't be reached says which address doesn't
+  answer.
 - **A model's context can't be too small to answer.** pi always keeps 4,096 tokens of the
   context free, so with a context of 4,096 or less every answer stopped after one token. Models
   now refuses to save such a context, and warns when it is below 8,192, as answers may be cut
