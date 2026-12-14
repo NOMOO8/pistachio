@@ -23,10 +23,49 @@ use pi_config::services;
 use pi_config::{ModelSpec, ModelsFile, ProviderInfo, ProviderSpec, SavedModel};
 
 use super::probe::{self, Connection};
-use super::{ModelsDialog, ModelsDialogEvent, Screen, bottom, count, field, grouped, label};
+use super::{ModelsDialog, ModelsDialogEvent, Screen, bottom, count, field, grouped, label, labeled};
 use crate::hosts::devices::{self, Device};
 use crate::models::device::{self as device_models, DeviceModels};
 use widgets::{AppIcon, FadingText, QuietButton as _, described_item, light};
+
+/// The tokens of a model's context pi always keeps free: with no more than these, there is no
+/// room for an answer.
+const PI_KEEPS_FREE: u64 = 4_096;
+
+/// Below this context, answers may be cut short.
+const SMALL_CONTEXT: u64 = 8_192;
+
+/// What is wrong with a context of `tokens`, if anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ContextSize {
+    /// No room for an answer: it can't be saved.
+    TooSmall,
+    /// Answers may be cut short.
+    Small,
+}
+
+impl ContextSize {
+    fn of(tokens: u64) -> Option<Self> {
+        if tokens <= PI_KEEPS_FREE {
+            Some(Self::TooSmall)
+        } else if tokens < SMALL_CONTEXT {
+            Some(Self::Small)
+        } else {
+            None
+        }
+    }
+
+    fn message(self) -> String {
+        match self {
+            Self::TooSmall => format!(
+                "The context must be above {} tokens: pi keeps that many free, so there is no \
+                 room for an answer.",
+                grouped(PI_KEEPS_FREE)
+            ),
+            Self::Small => "With a context this small, answers may be cut short.".to_owned(),
+        }
+    }
+}
 
 /// The most rows drawn at once; searching finds the others.
 const MOST_ROWS: usize = 150;
@@ -222,6 +261,14 @@ impl Row {
                 .map_err(|error| format!("{}: {error}", spec.id))?;
             spec.max_tokens = tokens(&fields.max_tokens, "The longest answer", cx)
                 .map_err(|error| format!("{}: {error}", spec.id))?;
+        }
+        // A context the server gave is checked too, though nobody typed it.
+        if spec.context_window.and_then(ContextSize::of) == Some(ContextSize::TooSmall) {
+            return Err(format!(
+                "{}: the context must be above {} tokens.",
+                spec.id,
+                grouped(PI_KEEPS_FREE)
+            ));
         }
         Ok(spec)
     }

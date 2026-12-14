@@ -671,6 +671,19 @@ fn render_fields(
     delete: Option<(String, Option<bool>)>,
     cx: &mut Context<ModelsDialog>,
 ) -> Div {
+    let palette = widgets::theme::palette(cx);
+    let size = tokens(&fields.context_window, "", cx)
+        .ok()
+        .flatten()
+        .and_then(ContextSize::of)
+        .map(|size| {
+            let color = match size {
+                ContextSize::TooSmall => palette.error,
+                ContextSize::Small => palette.warning,
+            };
+            (size, color)
+        });
+    let context = Input::new(&fields.context_window).aria_label("Context, in tokens");
     v_flex()
         .pl_9()
         .pr_2p5()
@@ -680,9 +693,27 @@ fn render_fields(
         .child(
             h_flex()
                 .gap_2()
-                .child(field("Context, in tokens", &fields.context_window, cx))
+                .child(labeled(
+                    "Context, in tokens",
+                    match size {
+                        Some((_, color)) => context.border_color(color),
+                        None => context,
+                    },
+                    cx,
+                ))
                 .child(field("Longest answer, in tokens", &fields.max_tokens, cx)),
         )
+        .when_some(size, |this, (size, color)| {
+            this.child(
+                h_flex()
+                    .gap_1()
+                    .items_start()
+                    .text_xs()
+                    .text_color(color)
+                    .child(Icon::new(IconName::TriangleAlert).small().text_color(color))
+                    .child(div().flex_1().min_w_0().child(size.message())),
+            )
+        })
         .child(
             h_flex()
                 .gap_4()
