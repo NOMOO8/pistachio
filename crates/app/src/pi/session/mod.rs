@@ -9,6 +9,7 @@ mod commands;
 mod events;
 #[cfg(all(test, unix))]
 mod fake_pi_tests;
+mod outgoing;
 mod prompts;
 mod spawn;
 #[cfg(test)]
@@ -19,7 +20,7 @@ pub use deepsearch::config::Mode as WebMode;
 use deepsearch::effort::Effort;
 use pi_sessions::Mode;
 use remote::HostId;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -35,8 +36,8 @@ use transcript::rate::{RateMeter, RateView};
 use transcript::{BashStatus, InFlight, NoticeKind, RunStatus, Transcript};
 
 use crate::app::config::AppConfig;
-use crate::pi::queued::QueuedPrompts;
 use crate::pi::recall::{Recall, Snapshot};
+use outgoing::{Outgoing, PendingPrompt, Sending};
 use shell_env::ChildEnv;
 
 #[allow(clippy::wildcard_imports)]
@@ -114,23 +115,6 @@ pub enum AfterFork {
 /// it.
 const EVENT_GRACE: Duration = Duration::from_secs(1);
 
-/// A prompt waiting to be sent to pi.
-struct PendingPrompt {
-    text: String,
-    images: Vec<ImageContent>,
-    /// Queue it behind the current run (Alt+Enter) instead of steering it (Enter).
-    follow_up: bool,
-}
-
-/// The prompt pi has not answered yet. It is kept to give it back if pi refuses it.
-struct Sending {
-    prompt: PendingPrompt,
-    /// [`PiSession::runs_started`] when it was sent.
-    runs_before: u64,
-    /// Nothing was said in the conversation before it: it names it once pi accepts it.
-    first: bool,
-}
-
 /// Compaction outside a run.
 #[derive(Default)]
 struct Compaction {
@@ -176,20 +160,11 @@ pub struct PiSession {
     watchers: Option<sandbox::monitor::State>,
     /// The Watchers tab opened by itself for this session's first watcher.
     watchers_opened: bool,
-    /// Prompts not yet sent: pi gets one at a time, each after the previous was accepted, so a
-    /// second message never arrives while pi still thinks it is idle (it would start a second
-    /// run or be refused as busy).
-    outbox: VecDeque<PendingPrompt>,
+    /// What waits to be sent, and pi's queue.
+    outgoing: Outgoing,
     /// A suggested local model is starting, so prompts wait for it (see [`crate::models::local`]).
     /// `Some(false)` once it could not start: then they go to pi, which says what is wrong.
     local_model: Option<bool>,
-    /// The prompt that was sent and that pi has not answered yet.
-    sending: Option<Sending>,
-    /// The prompts in pi's queue, for their images.
-    queued: QueuedPrompts,
-    /// `clear_queue` commands pi has not answered yet. The queue updates they cause don't
-    /// mean that messages were delivered.
-    clearing_queue: usize,
     /// pi said it started a run whose first event has not arrived yet (until then,
     /// `transcript.is_running()` is still false). Responses and events travel separately, so
     /// the run may also have started (and even ended) before the response is handled: see
@@ -439,11 +414,8 @@ impl PiSession {
             widgets: BTreeMap::new(),
             watchers: None,
             watchers_opened: false,
-            outbox: VecDeque::new(),
+            outgoing: Outgoing::default(),
             local_model: None,
-            sending: None,
-            queued: QueuedPrompts::default(),
-            clearing_queue: 0,
             awaiting_start: false,
             runs_started: 0,
             compaction: Compaction::default(),
@@ -576,9 +548,9 @@ impl PiSession {
     /// [`Self::is_busy`] without shell commands.
     fn agent_busy(&self) -> bool {
         self.shows_working()
-            || self.sending.is_some()
+            || self.outgoing.is_sending()
             || self.awaiting_start
-            || !self.outbox.is_empty()
+            || self.outgoing.has_waiting()
     }
 
     pub fn model(&self) -> Option<&Model> {
@@ -724,7 +696,7 @@ impl PiSession {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.transcript.items().is_empty() && self.outbox.is_empty()
+        self.transcript.items().is_empty() && !self.outgoing.has_waiting()
     }
 
     /// Whether nothing was sent in this conversation yet. pi writes a session's file with its
@@ -735,7 +707,7 @@ impl PiSession {
         !resumed
             && !self.is_idle()
             && !self.is_busy()
-            && self.outbox.is_empty()
+            && !self.outgoing.has_waiting()
             && self.transcript.items().iter().all(|item| {
                 use transcript::ItemKind::{Bash, Notice};
                 matches!(item.kind, Bash { .. } | Notice(_))
