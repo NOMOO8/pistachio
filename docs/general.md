@@ -483,6 +483,10 @@ conversations is in it. Crashes in native code (a graphics driver, say) can't be
 
 ## Log file
 
+An error in a chat says what went wrong in a few words, then the server's own message (in plain
+words for known cases, such as a model that can't use tools). **Details** shows the text pi gave,
+and **Copy** copies it, to paste into an issue.
+
 Pistachio keeps a log of events and errors in `~/.pi/agent/pistachio/logs/pistachio.log`, so a
 problem can be looked into after it happened: pi starting and stopping (when pi stops on its own,
 how it exited and the last of what it wrote), SSH connections connecting, failing or dropping,

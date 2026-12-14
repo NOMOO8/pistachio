@@ -824,6 +824,10 @@ in (the backtrace cut to fit the address, plus the system's version and how Pist
 installed), for you to post or not. Nothing is sent by the app. A report is offered once. Only Rust
 panics are caught: a crash in native code (a graphics driver, a C library) skips the report.
 
+**Errors in chats.** A failed reply or an error notice says what went wrong in a few words ("The
+server refused the request (400)", "Can't reach the server"), then the server's message, in
+plain words for known cases; **Details** shows pi's raw text and **Copy** copies it.
+
 **Log file.** `~/.pi/agent/pistachio/logs/pistachio.log` keeps events and errors, so a problem can
 be looked into afterwards: each start (version, system, how Pistachio was installed), pi starting
 and, when it stops on its own, its exit status and the last 64 lines it wrote to stderr (for a
