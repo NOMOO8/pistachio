@@ -15,6 +15,7 @@ mod pages;
 mod panels;
 mod pi_setup;
 mod projects;
+mod release_sheet;
 mod render;
 mod scripted;
 mod sessions;

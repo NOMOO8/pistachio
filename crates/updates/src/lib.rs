@@ -3,6 +3,7 @@
 //! [`whats_new`] says what changed since the version that ran before.
 
 pub mod install;
+pub mod notes;
 pub mod whats_new;
 
 use serde::Deserialize;
@@ -36,6 +37,8 @@ pub struct Release {
     pub download_url: Option<String>,
     /// The release notes (Markdown).
     pub notes: String,
+    /// When it was published (`2026-12-14T…`), if GitHub said.
+    pub published: Option<String>,
     /// Every file of the release.
     pub assets: Vec<Asset>,
 }
@@ -76,6 +79,8 @@ struct GithubRelease {
     html_url: String,
     #[serde(default)]
     body: Option<String>,
+    #[serde(default)]
+    published_at: Option<String>,
     #[serde(default)]
     draft: bool,
     #[serde(default)]
@@ -118,6 +123,7 @@ pub fn parse_latest(json: &str, platform: &str) -> Result<Option<Release>, Strin
         page_url: release.html_url,
         download_url,
         notes: release.body.unwrap_or_default(),
+        published: release.published_at,
         assets: release.assets,
     }))
 }

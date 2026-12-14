@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use gpui_kit::component::Disableable as _;
+use gpui_kit::component::button::ButtonCustomVariant;
 use updates::install::{Install, Step};
 use updates::{CURRENT_VERSION, Release};
 
@@ -26,7 +27,7 @@ pub(super) enum Prompt {
     WhatsNew {
         version: SharedString,
         from: SharedString,
-        notes: SharedString,
+        notes: Vec<updates::notes::Section>,
     },
     /// A shared project was just made: how it shares by itself.
     Sharing {
@@ -110,14 +111,15 @@ impl MainWindow {
         let Some(last) = last.filter(|last| updates::is_newer(CURRENT_VERSION, last)) else {
             return;
         };
-        let Some(notes) = updates::whats_new::since(&last, CURRENT_VERSION) else {
+        let notes = updates::whats_new::since(&last, CURRENT_VERSION);
+        if notes.is_empty() {
             return;
-        };
+        }
         self.show_prompt(
             Prompt::WhatsNew {
                 version: CURRENT_VERSION.into(),
                 from: last.into(),
-                notes: notes.into(),
+                notes,
             },
             window,
             cx,
@@ -353,7 +355,10 @@ impl MainWindow {
         if matches!(self.update_backdrop, Backdrop::None | Backdrop::Capturing) {
             return None;
         }
-        let card = match self.update_prompt.as_ref()? {
+        let prompt = self.update_prompt.as_ref()?;
+        // The release sheets reach the card's edges (their footer bar does).
+        let sheet = matches!(prompt, Prompt::Update { .. } | Prompt::WhatsNew { .. });
+        let card = match prompt {
             Prompt::Update {
                 release,
                 install,
@@ -371,10 +376,10 @@ impl MainWindow {
         let card = v_flex()
             .id("update-card")
             .occlude()
-            .w(px(540.))
+            .w(px(if sheet { 520. } else { 540. }))
             .max_w(relative(0.92))
-            .p_5()
-            .gap_4()
+            .when(!sheet, |this| this.p_5().gap_4())
+            .overflow_hidden()
             .rounded(px(14.))
             .border_1()
             .border_color(cx.theme().border)
@@ -409,47 +414,63 @@ impl MainWindow {
         let palette = widgets::theme::palette(cx);
         let (accent, error) = (palette.accent, palette.error);
         let working = matches!(state, UpdateState::Working(_));
-        let notes: SharedString = release.notes.trim().to_owned().into();
+        let failed = matches!(state, UpdateState::Failed(_));
+        let sections = updates::notes::of_release(&release.notes);
         let current = updates::compared_version();
-
-        let status: AnyElement = match (state, install) {
-            (UpdateState::Working(step), _) => render_progress(step, accent, border, muted),
-            (UpdateState::Failed(message), _) => div()
-                .p_3()
-                .rounded_lg()
-                .border_1()
-                .border_color(error.alpha(0.5))
-                .bg(error.alpha(0.08))
-                .text_sm()
-                .text_color(error)
-                .child(message.clone())
-                .into_any_element(),
-            (UpdateState::Offer, Ok(_)) => div()
-                .text_xs()
-                .text_color(muted)
-                .child("Pistachio closes, installs the update and opens again.")
-                .into_any_element(),
-            (UpdateState::Offer, Err(reason)) => div()
-                .text_xs()
-                .text_color(muted)
-                .child(format!("{reason} The download opens in your browser."))
-                .into_any_element(),
+        let detail = match release.published.as_deref() {
+            Some(date) => format!(
+                "You have {current} · released {}",
+                updates::notes::long_date(date)
+            ),
+            None => format!("You have {current}"),
         };
 
-        let page = release.page_url.clone();
+        // How far installing got, what went wrong, or why it is downloaded instead.
+        let status: Option<AnyElement> = match (state, install) {
+            (UpdateState::Working(step), _) => Some(render_progress(step, accent, border, muted)),
+            (UpdateState::Failed(message), _) => Some(
+                div()
+                    .p_3()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(error.alpha(0.5))
+                    .bg(error.alpha(0.08))
+                    .text_sm()
+                    .text_color(error)
+                    .child(message.clone())
+                    .into_any_element(),
+            ),
+            (UpdateState::Offer, Ok(_)) => None,
+            (UpdateState::Offer, Err(reason)) => Some(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("{reason} The download opens in your browser."))
+                    .into_any_element(),
+            ),
+        };
+
         let download = release
             .download_url
             .clone()
             .unwrap_or_else(|| release.page_url.clone());
         let version = release.version.clone();
-        let failed = matches!(state, UpdateState::Failed(_));
         crate::app::online::refresh(cx);
         let primary = match install {
-            Ok(_) => crate::ui::download::offline_aware(
-                Button::new("update-now").label(if failed { "Try again" } else { "Update" }),
+            Ok(_) => release_sheet::tinted(
+                crate::ui::download::offline_aware(
+                    Button::new("update-now")
+                        .icon(AppIcon::Download)
+                        .label(if failed {
+                            "Try again".to_owned()
+                        } else {
+                            format!("Update to {version}")
+                        })
+                        .tooltip("Pistachio closes, installs the update and opens again"),
+                    cx,
+                ),
                 cx,
             )
-            .primary()
             .loading(working)
             .disabled(working)
             .on_click(cx.listener(|_, _, window, cx| {
@@ -458,13 +479,16 @@ impl MainWindow {
                     let _ = this.update(cx, |this, cx| this.start_update(cx));
                 });
             })),
-            Err(_) => Button::new("update-download")
-                .primary()
-                .label("Download")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.open_url(&download);
-                    this.dismiss_update_prompt(cx);
-                })),
+            Err(_) => release_sheet::tinted(
+                Button::new("update-download")
+                    .icon(AppIcon::Download)
+                    .label("Download"),
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.open_url(&download);
+                this.dismiss_update_prompt(cx);
+            })),
         };
         let browser = failed && install.is_ok();
         let fallback = release
@@ -473,36 +497,33 @@ impl MainWindow {
             .unwrap_or_else(|| release.page_url.clone());
 
         v_flex()
-            .gap_4()
-            .child(header(
-                AppIcon::PiLogo,
-                format!("Pistachio {} is available", release.version),
-                format!("You have version {current}."),
+            .child(release_sheet::header(
+                format!("Pistachio {version} is ready"),
+                detail,
+                release.page_url.clone(),
                 cx,
             ))
-            .when(!notes.is_empty() && !working, |this| {
-                this.child(
-                    div()
-                        .id("update-notes")
-                        .max_h(px(260.))
-                        .overflow_y_scroll()
-                        .text_sm()
-                        .child(component::text::TextView::markdown(
-                            "update-notes-text",
-                            notes,
-                        )),
-                )
+            .when(!sections.is_empty() && !working, |this| {
+                this.child(release_sheet::sections(
+                    "update-notes",
+                    &sections,
+                    px(300.),
+                    cx,
+                ))
             })
-            .child(status)
+            .children(status.map(|status| div().px_5().pt_2().pb_4().child(status)))
             .child(
-                h_flex()
-                    .w_full()
-                    .justify_between()
-                    .gap_2()
-                    .child(div().when(!working, |this| {
+                release_sheet::footer(cx)
+                    .when(!working, |this| {
                         this.child(
                             Button::new("update-skip")
-                                .quiet(cx)
+                                .custom(
+                                    ButtonCustomVariant::new(cx)
+                                        .foreground(muted)
+                                        .hover(cx.theme().secondary_hover)
+                                        .active(cx.theme().secondary_active),
+                                )
+                                .px_1()
                                 .label("Skip this version")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let version = version.clone();
@@ -510,34 +531,26 @@ impl MainWindow {
                                     this.dismiss_update_prompt(cx);
                                 })),
                         )
-                    }))
+                    })
+                    .child(div().flex_1())
+                    .when(browser, |this| {
+                        this.child(
+                            Button::new("update-browser")
+                                .label("Download instead")
+                                .on_click(move |_, _, cx| cx.open_url(&fallback)),
+                        )
+                    })
                     .child(
-                        h_flex()
-                            .gap_2()
-                            .when(browser, |this| {
-                                this.child(
-                                    Button::new("update-browser")
-                                        .label("Download instead")
-                                        .on_click(move |_, _, cx| cx.open_url(&fallback)),
-                                )
-                            })
-                            .when(!browser, |this| {
-                                this.child(
-                                    Button::new("update-notes-page")
-                                        .label("What's new")
-                                        .on_click(move |_, _, cx| cx.open_url(&page)),
-                                )
-                            })
-                            .child(
-                                Button::new("update-later")
-                                    .label("Later")
-                                    .disabled(working)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.dismiss_update_prompt(cx);
-                                    })),
-                            )
-                            .child(primary),
-                    ),
+                        Button::new("update-later")
+                            .form_other(cx)
+                            .bg(transparent_black())
+                            .label("Later")
+                            .disabled(working)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dismiss_update_prompt(cx);
+                            })),
+                    )
+                    .child(primary),
             )
             .into_any_element()
     }
@@ -683,46 +696,28 @@ fn render_sharing(
 fn render_whats_new(
     version: &SharedString,
     from: &SharedString,
-    notes: &SharedString,
+    notes: &[updates::notes::Section],
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
-    let page = format!("{RELEASES_URL}/tag/v{version}");
     v_flex()
-        .gap_4()
-        .child(header(
-            AppIcon::Sparkles,
-            format!("What's new in Pistachio {version}"),
-            format!("Updated from version {from}."),
+        .child(release_sheet::header(
+            "Pistachio is up to date",
+            format!("Now {version}, updated from {from}"),
+            format!("{RELEASES_URL}/tag/v{version}"),
+            cx,
+        ))
+        .child(release_sheet::sections(
+            "whats-new-notes",
+            notes,
+            px(420.),
             cx,
         ))
         .child(
-            div()
-                .id("whats-new-notes")
-                .max_h(px(420.))
-                .overflow_y_scroll()
-                .pr_2()
-                .text_sm()
-                .child(component::text::TextView::markdown(
-                    "whats-new-text",
-                    notes.clone(),
-                )),
-        )
-        .child(
-            h_flex()
-                .w_full()
-                .justify_between()
-                .child(
-                    Button::new("whats-new-page")
-                        .quiet(cx)
-                        .label("Release page")
-                        .on_click(move |_, _, cx| cx.open_url(&page)),
-                )
-                .child(
-                    Button::new("whats-new-done")
-                        .primary()
-                        .label("Continue")
-                        .on_click(cx.listener(|this, _, _, cx| this.dismiss_update_prompt(cx))),
-                ),
+            release_sheet::footer(cx).justify_center().child(
+                release_sheet::tinted(Button::new("whats-new-done").label("Continue"), cx)
+                    .px(px(40.))
+                    .on_click(cx.listener(|this, _, _, cx| this.dismiss_update_prompt(cx))),
+            ),
         )
         .into_any_element()
 }

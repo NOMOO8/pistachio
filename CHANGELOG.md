@@ -6,6 +6,14 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **A cleaner update card.** The update card and the "What's new" card show the changes by
+  section, each with its symbol (New, Changed, Fixed, Security), and each change as its title
+  and what it does, instead of the raw release notes. The header says which version you have and
+  when the new one came out, with a link to the release notes. **Update to 0.8.4** says which
+  version it installs, and **Continue** sits in the middle.
+
 ### Fixed
 
 - **Errors in chats are readable.** A reply that failed showed the server's raw JSON on one

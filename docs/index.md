@@ -139,7 +139,7 @@ To install pi yourself instead (it needs Node.js 22.19 or newer):
 npm i -g @earendil-works/pi-coding-agent
 ```
 
-Pistachio offers new versions itself: when one is out, **Update** installs it the way you
+Pistachio offers new versions itself: when one is out, **Update to …** installs it the way you
 installed the app (see [Updates](general.md#updates)).
 
 ## First steps

@@ -814,7 +814,9 @@ image models, SearXNG) first checks that the internet can be reached. When it ca
 crossed-out Wi-Fi icon and says **No internet**, and nothing starts; clicking it checks again.
 Nothing watches the network: it is asked when downloads are shown and when one is asked for.
 
-**What's new.** After an update, Pistachio shows what changed since the version you had.
+**What's new.** After an update, Pistachio shows what changed since the version you had. Both
+this card and the update card list the changes by section (New, Changed, Fixed, Security, each
+with its own symbol), each change as its title and what it does, with a link to the release notes.
 
 **Crash reports.** When the app panics, it writes a report to `~/.pi/agent/pistachio/crashes/`
 (the version, system, thread, where it panicked, the message and a backtrace, with the home folder

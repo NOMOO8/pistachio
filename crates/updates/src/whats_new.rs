@@ -3,33 +3,27 @@
 
 use std::fmt::Write as _;
 
+use crate::notes::{Section, parse};
+
 /// The changelog, as it was when this version was built.
 const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 
 const ISSUES_URL: &str = "https://github.com/seba2390/pistachio/issues/";
 
-/// Markdown for every changelog section newer than `after` up to `upto`, newest first, or
-/// `None` when there is none.
-pub fn since(after: &str, upto: &str) -> Option<String> {
+/// The sections of every changelog version newer than `after` up to `upto`, newest first
+/// (empty when there is none).
+pub fn since(after: &str, upto: &str) -> Vec<Section> {
     notes_between(CHANGELOG, after, upto)
 }
 
-fn notes_between(changelog: &str, after: &str, upto: &str) -> Option<String> {
-    let mut out = Vec::new();
-    for (version, date, body) in sections(changelog) {
-        let newer = crate::is_newer(version, after);
-        let not_too_new = !crate::is_newer(version, upto);
-        if newer && not_too_new && !body.trim().is_empty() {
-            let mut text = format!("## Pistachio {version}");
-            if !date.is_empty() {
-                let _ = write!(text, "\n\n*{date}*");
-            }
-            text.push_str("\n\n");
-            text.push_str(&link_issues(body.trim()));
-            out.push(text);
-        }
-    }
-    (!out.is_empty()).then(|| out.join("\n\n"))
+fn notes_between(changelog: &str, after: &str, upto: &str) -> Vec<Section> {
+    sections(changelog)
+        .into_iter()
+        .filter(|(version, _, _)| {
+            crate::is_newer(version, after) && !crate::is_newer(version, upto)
+        })
+        .flat_map(|(version, _, body)| parse(&link_issues(body.trim()), Some(version)))
+        .collect()
 }
 
 /// `(version, date, body)` of each released section (`## [0.4.4] - 2026-11-23`), in file
@@ -106,18 +100,18 @@ mod tests {
 
     #[test]
     fn shows_the_versions_since_the_last_run() {
-        let notes = notes_between(LOG, "0.4.3", "0.4.5").unwrap();
+        let notes = notes_between(LOG, "0.4.3", "0.4.5");
+        let labels: Vec<String> = notes.iter().map(Section::label).collect();
+        assert_eq!(labels, ["FIXED IN 0.4.5", "NEW IN 0.4.4"]);
         assert_eq!(
-            notes,
-            "## Pistachio 0.4.5\n\n*2026-12-01*\n\n### Fixed\n\n- Relay paths \
-             ([#26](https://github.com/seba2390/pistachio/issues/26)).\n\n\
-             ## Pistachio 0.4.4\n\n*2026-11-23*\n\n### Added\n\n- Models over SSH."
+            notes[0].entries[0].text,
+            "Relay paths ([#26](https://github.com/seba2390/pistachio/issues/26))."
         );
-        assert_eq!(notes_between(LOG, "0.4.5", "0.4.5"), None);
+        assert_eq!(notes_between(LOG, "0.4.5", "0.4.5"), Vec::new());
         // Not past the running version, and never the unreleased section.
-        let notes = notes_between(LOG, "0.4.3", "0.4.4").unwrap();
-        assert!(notes.starts_with("## Pistachio 0.4.4") && !notes.contains("0.4.5"));
-        assert!(!notes.contains("not yet") && !notes.contains("https://x"));
+        let notes = notes_between(LOG, "0.4.3", "0.4.4");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].version.as_deref(), Some("0.4.4"));
     }
 
     #[test]
