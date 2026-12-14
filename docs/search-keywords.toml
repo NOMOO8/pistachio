@@ -60,7 +60,7 @@
 "settings/pi-and-models.html" = ["LLM", "providers"]
 "settings/pi-and-models.html#pi" = ["pi path", "pi version", "executable"]
 "settings/pi-and-models.html#startup-model" = ["default model", "default thinking level", "reasoning effort", "which model new chats use"]
-"settings/pi-and-models.html#connected-models" = ["API key", "provider", "local model", "self-hosted", "server", "add model", "remove model", "Ollama", "LM Studio", "llama.cpp", "vLLM"]
+"settings/pi-and-models.html#connected-models" = ["API key", "provider", "local model", "self-hosted", "server", "add model", "remove model", "Ollama", "LM Studio", "llama.cpp", "vLLM", "context size", "context too small"]
 "settings/sandboxing-and-security.html" = ["permissions", "safety", "protection"]
 "settings/sandboxing-and-security.html#sandbox" = ["turn off sandbox", "disable sandbox", "Seatbelt", "bubblewrap", "Landlock"]
 "settings/sandboxing-and-security.html#asking-you-for-help" = ["blocked command", "sudo", "administrator", "manual step"]

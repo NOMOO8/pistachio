@@ -6,6 +6,13 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A model's context can't be too small to answer.** pi always keeps 4,096 tokens of the
+  context free, so with a context of 4,096 or less every answer stopped after one token. Models
+  now refuses to save such a context, and warns when it is below 8,192, as answers may be cut
+  short.
+
 ## [0.8.3] - 2026-12-13
 
 ### Added
