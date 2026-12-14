@@ -10,6 +10,7 @@ mod events;
 #[cfg(all(test, unix))]
 mod fake_pi_tests;
 mod outgoing;
+mod preview;
 mod prompts;
 mod spawn;
 #[cfg(test)]
@@ -39,6 +40,7 @@ use transcript::{BashStatus, InFlight, NoticeKind, RunStatus, Transcript};
 use crate::app::config::AppConfig;
 use crate::pi::recall::{Recall, Snapshot};
 use outgoing::{Outgoing, PendingPrompt, Sending};
+use preview::Preview;
 use shell_env::ChildEnv;
 use watchers::Watchers;
 
@@ -185,7 +187,6 @@ pub struct PiSession {
     preview: Preview,
     /// What the composer shows before pi answers (see [`crate::pi::recall`]).
     early: Early,
-    _preview_task: Task<()>,
     /// Where automatic naming is (see [`crate::naming`]).
     naming: Naming,
     _naming_task: Task<()>,
@@ -230,19 +231,6 @@ enum Naming {
     NotYet,
     /// Started, skipped or not wanted; later prompts never name the conversation.
     Considered,
-}
-
-/// Whether the transcript shows a preview read from the session file (see
-/// [`pi_sessions::branch`]) and whether pi's own history has arrived since.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Preview {
-    #[default]
-    None,
-    /// Being read in the background (a long file).
-    Reading,
-    Shown,
-    /// pi's history arrived: a late preview must not replace it.
-    Superseded,
 }
 
 impl EventEmitter<SessionEvent> for PiSession {}
@@ -372,7 +360,7 @@ impl PiSession {
             Err(error) => {
                 let message = start_error(options, &error);
                 // An empty chat shows the message itself; a preview shown meanwhile hides it.
-                this._preview_task = Task::ready(());
+                this.preview.cancel();
                 if !this.transcript.items().is_empty() {
                     this.push_notice(NoticeKind::Error, message.clone(), cx);
                 }
@@ -422,9 +410,8 @@ impl PiSession {
             pending_model: None,
             inherited: None,
             _event_pump: Task::ready(()),
-            preview: Preview::None,
+            preview: Preview::default(),
             early: Early::default(),
-            _preview_task: Task::ready(()),
             naming: Naming::NotYet,
             _naming_task: Task::ready(()),
             _start_task: Task::ready(()),

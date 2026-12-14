@@ -126,22 +126,19 @@ impl PiSession {
             self.apply_preview(messages, selection, cx);
             return;
         }
-        self.preview = Preview::Reading;
-        self._preview_task = cx.spawn(async move |this, cx| {
+        self.preview.reading(cx.spawn(async move |this, cx| {
             let (messages, selection) = cx
                 .background_executor()
                 .spawn(async move { read_preview(&file) })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                if this.preview == Preview::Reading {
-                    this.preview = Preview::None;
-                }
+                this.preview.read();
                 this.apply_preview(messages, selection, cx);
                 cx.emit(SessionEvent::MetaChanged);
                 cx.emit(SessionEvent::Reloaded);
                 cx.notify();
             });
-        });
+        }));
     }
 
     pub(super) fn apply_preview(
@@ -156,7 +153,7 @@ impl PiSession {
         let Some(messages) = messages else {
             return;
         };
-        if self.preview != Preview::None {
+        if !self.preview.may_show() {
             return;
         }
         let notices = self.notices();
@@ -164,7 +161,7 @@ impl PiSession {
         for notice in notices {
             self.transcript.push_notice(notice.kind, notice.text);
         }
-        self.preview = Preview::Shown;
+        self.preview.shown();
         cx.notify();
     }
 
@@ -252,13 +249,12 @@ impl PiSession {
                     }
                     // The preview from the file is usually exactly this: keep it, so the rows
                     // (and the scroll position) stay as they are.
-                    let same =
-                        this.preview == Preview::Shown && fresh.items() == this.transcript.items();
+                    let shown = this.preview.superseded();
+                    let same = shown && fresh.items() == this.transcript.items();
                     if !same {
                         this.transcript = fresh;
                         replaced = true;
                     }
-                    this.preview = Preview::Superseded;
                     this.transcript.set_session_name(
                         name.or_else(|| this.state.as_ref().and_then(|s| s.session_name.clone())),
                     );
