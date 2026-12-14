@@ -6,8 +6,8 @@
 
 use std::time::Duration;
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{Icon, IconName, Sizable as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::*;
 
 use super::QuietButton as _;
@@ -21,6 +21,8 @@ pub struct CopyButton {
     id: ElementId,
     value: SharedString,
     tooltip: SharedString,
+    /// A word beside the icon, and its color.
+    label: Option<(SharedString, Hsla)>,
 }
 
 impl CopyButton {
@@ -29,7 +31,15 @@ impl CopyButton {
             id: id.into(),
             value: value.into(),
             tooltip: "Copy".into(),
+            label: None,
         }
+    }
+
+    /// A word beside the icon ("Copy"), in `color`.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<SharedString>, color: Hsla) -> Self {
+        self.label = Some((label.into(), color));
+        self
     }
 
     #[must_use]
@@ -54,8 +64,18 @@ impl RenderOnce for CopyButton {
             Icon::new(IconName::Copy)
         };
         let value = self.value;
-        Button::new(self.id)
-            .quiet(cx)
+        let button = match self.label {
+            Some((label, color)) => Button::new(self.id)
+                .custom(
+                    ButtonCustomVariant::new(cx)
+                        .foreground(color)
+                        .hover(cx.theme().secondary_hover)
+                        .active(cx.theme().secondary_active),
+                )
+                .label(label),
+            None => Button::new(self.id).quiet(cx),
+        };
+        button
             .xsmall()
             .icon(icon)
             .accessibility_label(if copied {

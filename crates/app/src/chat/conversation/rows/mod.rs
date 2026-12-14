@@ -3,6 +3,7 @@
 
 mod actions;
 mod assistant;
+mod error;
 mod tool_output;
 mod tools;
 mod working;
@@ -12,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -37,6 +38,7 @@ use widgets::{AppIcon, CopyButton, QuietButton as _};
 pub(crate) use actions::turn_end;
 use actions::{turn_actions, turn_check, user_actions};
 use assistant::render_assistant;
+use error::render_error;
 use tool_output::output_box;
 use tools::render_group;
 use working::{render_step, render_working, working_style};
@@ -364,6 +366,9 @@ fn render_item(item: &TranscriptItem, cx: &RowContext<'_>, bubble: Hsla, app: &A
             .into_any_element(),
         ItemKind::Bash(bash) => render_bash(item.id, bash, cx),
         ItemKind::Wake(wake) => render_wake(wake, cx),
+        ItemKind::Notice(notice) if notice.kind == NoticeKind::Error => {
+            render_error(item.id, &notice.text, cx)
+        }
         ItemKind::Notice(notice) => {
             let (icon, color): (Icon, Hsla) = match notice.kind {
                 NoticeKind::Error => (IconName::CircleX.into(), cx.palette.error),

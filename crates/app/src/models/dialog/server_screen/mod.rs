@@ -23,7 +23,9 @@ use pi_config::services;
 use pi_config::{ModelSpec, ModelsFile, ProviderInfo, ProviderSpec, SavedModel};
 
 use super::probe::{self, Connection};
-use super::{ModelsDialog, ModelsDialogEvent, Screen, bottom, count, field, grouped, label, labeled};
+use super::{
+    ModelsDialog, ModelsDialogEvent, Screen, bottom, count, field, grouped, label, labeled,
+};
 use crate::hosts::devices::{self, Device};
 use crate::models::device::{self as device_models, DeviceModels};
 use widgets::{AppIcon, FadingText, QuietButton as _, described_item, light};

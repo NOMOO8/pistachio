@@ -69,14 +69,7 @@ pub(super) fn render_assistant(
     if let Some(error) = &assistant.error
         && assistant.stop_reason != pi_rpc::protocol::StopReason::Aborted
     {
-        column = column.child(
-            h_flex()
-                .gap_2()
-                .text_sm()
-                .text_color(cx.palette.error)
-                .child(Icon::new(IconName::CircleX).small())
-                .child(error.clone()),
-        );
+        column = column.child(render_error(item.id, error, cx));
     }
     column.into_any_element()
 }

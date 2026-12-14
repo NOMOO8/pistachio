@@ -427,13 +427,20 @@ fn a_context_too_small_for_an_answer(cx: &mut TestAppContext) {
         error(cx).as_deref(),
         Some("a: the context must be above 4,096 tokens.")
     );
-    assert_eq!(saved(dir.path()).providers()[0].models[0].spec.context_window, None);
+    assert_eq!(
+        saved(dir.path()).providers()[0].models[0]
+            .spec
+            .context_window,
+        None
+    );
     press("cmd-a", cx);
     cx.simulate_input("6,000");
     press("enter", cx);
     assert_eq!(error(cx), None);
     assert_eq!(
-        saved(dir.path()).providers()[0].models[0].spec.context_window,
+        saved(dir.path()).providers()[0].models[0]
+            .spec
+            .context_window,
         Some(6_000)
     );
 }
