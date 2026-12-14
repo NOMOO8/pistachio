@@ -317,45 +317,9 @@ impl PiSession {
         };
         let mut this = Self {
             host,
-            mode,
-            cwd,
             resumed_from: session_file,
             project,
-            made: crate::projects::files::Made::default(),
-            theirs: None,
-            process: None,
-            client: None,
-            lifecycle: Lifecycle::Starting,
-            transcript: Transcript::new(),
-            in_flight: InFlight::default(),
-            rate: RateMeter::default(),
-            state: None,
-            models: Vec::new(),
-            thinking_levels: Vec::new(),
-            stats: None,
-            commands: Vec::new(),
-            extension_status: BTreeMap::new(),
-            widgets: BTreeMap::new(),
-            watchers: None,
-            watchers_opened: false,
-            outbox: VecDeque::new(),
-            local_model: None,
-            sending: None,
-            queued: QueuedPrompts::default(),
-            clearing_queue: 0,
-            awaiting_start: false,
-            runs_started: 0,
-            compaction: Compaction::default(),
-            reported_busy: false,
-            pending_model: None,
-            inherited: None,
-            _event_pump: Task::ready(()),
-            preview: Preview::None,
-            early: Early::default(),
-            _preview_task: Task::ready(()),
-            naming: Naming::NotYet,
-            _naming_task: Task::ready(()),
-            _start_task: Task::ready(()),
+            ..Self::blank(cwd, mode, Lifecycle::Starting)
         };
         this.recall_early(cx);
         this.show_preview(cx);
@@ -447,6 +411,11 @@ impl PiSession {
     /// A placeholder without a pi process: nothing runs, nothing is read from disk. Shown
     /// (behind the welcome screen) until the user opens or starts a session.
     pub fn idle(cwd: PathBuf, mode: Mode) -> Self {
+        Self::blank(cwd, mode, Lifecycle::Idle)
+    }
+
+    /// A session in `cwd` that has nothing yet: the starting state of every one.
+    fn blank(cwd: PathBuf, mode: Mode, lifecycle: Lifecycle) -> Self {
         Self {
             host: None,
             mode,
@@ -457,7 +426,7 @@ impl PiSession {
             theirs: None,
             process: None,
             client: None,
-            lifecycle: Lifecycle::Idle,
+            lifecycle,
             transcript: Transcript::new(),
             in_flight: InFlight::default(),
             rate: RateMeter::default(),
