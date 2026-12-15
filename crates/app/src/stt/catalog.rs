@@ -5,8 +5,9 @@
 //! Silicon Mac (4 CPU threads): Moonshine ~40×, Parakeet ~11×, Whisper small ~5× and
 //! Whisper turbo ~2× faster than real time.
 
+pub use crate::models::store::ModelFile;
 use crate::models::store::{Downloadable, Fetch};
-pub use crate::models::store::{ModelFile, size_label};
+pub use crate::ui::download::size_label;
 
 /// How fast a model transcribes, relative to the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

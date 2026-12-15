@@ -393,6 +393,58 @@ fn changes_what_is_connected(cx: &mut TestAppContext) {
     assert_eq!(provider.api_key.as_deref(), Some("k"));
 }
 
+/// pi keeps 4,096 tokens free: a context of no more can't be saved, and one below 8,192 is
+/// saved with a warning.
+#[gpui_kit::test]
+fn a_context_too_small_for_an_answer(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let text = r#"{"providers":{"spark":{"baseUrl":"http://127.0.0.1:9/v1","api":"openai-completions",
+        "apiKey":"k","models":[{"id":"a"}]}}}"#;
+    let (dialog, cx) = open(dir.path(), text, cx);
+    click("provider:spark", cx);
+    settle(&dialog, cx);
+    click("details:a", cx);
+    cx.update(|window, cx| {
+        let Screen::Server(screen) = &dialog.read(cx).screen else {
+            panic!("no server");
+        };
+        let fields = screen.rows[0].fields.as_ref().unwrap();
+        let focus = fields.context_window.focus_handle(cx);
+        focus.focus(window, cx);
+    });
+    draw(cx);
+    let error = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let Screen::Server(screen) = &dialog.read(cx).screen else {
+                panic!("no server");
+            };
+            screen.error.as_ref().map(ToString::to_string)
+        })
+    };
+    cx.simulate_input("4,096");
+    press("enter", cx);
+    assert_eq!(
+        error(cx).as_deref(),
+        Some("a: the context must be above 4,096 tokens.")
+    );
+    assert_eq!(
+        saved(dir.path()).providers()[0].models[0]
+            .spec
+            .context_window,
+        None
+    );
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input("6,000");
+    press("enter", cx);
+    assert_eq!(error(cx), None);
+    assert_eq!(
+        saved(dir.path()).providers()[0].models[0]
+            .spec
+            .context_window,
+        Some(6_000)
+    );
+}
+
 #[gpui_kit::test]
 fn removing_asks_first(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();

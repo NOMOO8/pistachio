@@ -57,10 +57,11 @@ impl ModelsDialog {
             let enter = fields
                 .iter()
                 .map(|input| {
-                    cx.subscribe(input, |this, _, event: &InputEvent, cx| {
-                        if let InputEvent::PressEnter { .. } = event {
-                            this.save_server(cx);
-                        }
+                    cx.subscribe(input, |this, _, event: &InputEvent, cx| match event {
+                        InputEvent::PressEnter { .. } => this.save_server(cx),
+                        // What is said under the fields follows what is typed.
+                        InputEvent::Change => cx.notify(),
+                        _ => {}
                     })
                 })
                 .collect();

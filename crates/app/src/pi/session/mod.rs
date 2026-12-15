@@ -9,17 +9,20 @@ mod commands;
 mod events;
 #[cfg(all(test, unix))]
 mod fake_pi_tests;
+mod outgoing;
+mod preview;
 mod prompts;
 mod spawn;
 #[cfg(test)]
 mod tests;
+mod watchers;
 mod web;
 
 pub use deepsearch::config::Mode as WebMode;
 use deepsearch::effort::Effort;
 use pi_sessions::Mode;
 use remote::HostId;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -35,9 +38,11 @@ use transcript::rate::{RateMeter, RateView};
 use transcript::{BashStatus, InFlight, NoticeKind, RunStatus, Transcript};
 
 use crate::app::config::AppConfig;
-use crate::pi::queued::QueuedPrompts;
 use crate::pi::recall::{Recall, Snapshot};
+use outgoing::{Outgoing, PendingPrompt, Sending};
+use preview::Preview;
 use shell_env::ChildEnv;
+use watchers::Watchers;
 
 #[allow(clippy::wildcard_imports)]
 pub(crate) use spawn::*;
@@ -114,23 +119,6 @@ pub enum AfterFork {
 /// it.
 const EVENT_GRACE: Duration = Duration::from_secs(1);
 
-/// A prompt waiting to be sent to pi.
-struct PendingPrompt {
-    text: String,
-    images: Vec<ImageContent>,
-    /// Queue it behind the current run (Alt+Enter) instead of steering it (Enter).
-    follow_up: bool,
-}
-
-/// The prompt pi has not answered yet. It is kept to give it back if pi refuses it.
-struct Sending {
-    prompt: PendingPrompt,
-    /// [`PiSession::runs_started`] when it was sent.
-    runs_before: u64,
-    /// Nothing was said in the conversation before it: it names it once pi accepts it.
-    first: bool,
-}
-
 /// Compaction outside a run.
 #[derive(Default)]
 struct Compaction {
@@ -172,24 +160,13 @@ pub struct PiSession {
     extension_status: BTreeMap<String, String>,
     /// `setWidget` blocks from extensions, shown above the composer.
     widgets: BTreeMap<String, Vec<String>>,
-    /// The `monitor` tool's watchers, from its own widget (see [`sandbox::monitor`]).
-    watchers: Option<sandbox::monitor::State>,
-    /// The Watchers tab opened by itself for this session's first watcher.
-    watchers_opened: bool,
-    /// Prompts not yet sent: pi gets one at a time, each after the previous was accepted, so a
-    /// second message never arrives while pi still thinks it is idle (it would start a second
-    /// run or be refused as busy).
-    outbox: VecDeque<PendingPrompt>,
+    /// The `monitor` tool's watchers.
+    watchers: Watchers,
+    /// What waits to be sent, and pi's queue.
+    outgoing: Outgoing,
     /// A suggested local model is starting, so prompts wait for it (see [`crate::models::local`]).
     /// `Some(false)` once it could not start: then they go to pi, which says what is wrong.
     local_model: Option<bool>,
-    /// The prompt that was sent and that pi has not answered yet.
-    sending: Option<Sending>,
-    /// The prompts in pi's queue, for their images.
-    queued: QueuedPrompts,
-    /// `clear_queue` commands pi has not answered yet. The queue updates they cause don't
-    /// mean that messages were delivered.
-    clearing_queue: usize,
     /// pi said it started a run whose first event has not arrived yet (until then,
     /// `transcript.is_running()` is still false). Responses and events travel separately, so
     /// the run may also have started (and even ended) before the response is handled: see
@@ -210,7 +187,6 @@ pub struct PiSession {
     preview: Preview,
     /// What the composer shows before pi answers (see [`crate::pi::recall`]).
     early: Early,
-    _preview_task: Task<()>,
     /// Where automatic naming is (see [`crate::naming`]).
     naming: Naming,
     _naming_task: Task<()>,
@@ -255,19 +231,6 @@ enum Naming {
     NotYet,
     /// Started, skipped or not wanted; later prompts never name the conversation.
     Considered,
-}
-
-/// Whether the transcript shows a preview read from the session file (see
-/// [`pi_sessions::branch`]) and whether pi's own history has arrived since.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Preview {
-    #[default]
-    None,
-    /// Being read in the background (a long file).
-    Reading,
-    Shown,
-    /// pi's history arrived: a late preview must not replace it.
-    Superseded,
 }
 
 impl EventEmitter<SessionEvent> for PiSession {}
@@ -317,45 +280,9 @@ impl PiSession {
         };
         let mut this = Self {
             host,
-            mode,
-            cwd,
             resumed_from: session_file,
             project,
-            made: crate::projects::files::Made::default(),
-            theirs: None,
-            process: None,
-            client: None,
-            lifecycle: Lifecycle::Starting,
-            transcript: Transcript::new(),
-            in_flight: InFlight::default(),
-            rate: RateMeter::default(),
-            state: None,
-            models: Vec::new(),
-            thinking_levels: Vec::new(),
-            stats: None,
-            commands: Vec::new(),
-            extension_status: BTreeMap::new(),
-            widgets: BTreeMap::new(),
-            watchers: None,
-            watchers_opened: false,
-            outbox: VecDeque::new(),
-            local_model: None,
-            sending: None,
-            queued: QueuedPrompts::default(),
-            clearing_queue: 0,
-            awaiting_start: false,
-            runs_started: 0,
-            compaction: Compaction::default(),
-            reported_busy: false,
-            pending_model: None,
-            inherited: None,
-            _event_pump: Task::ready(()),
-            preview: Preview::None,
-            early: Early::default(),
-            _preview_task: Task::ready(()),
-            naming: Naming::NotYet,
-            _naming_task: Task::ready(()),
-            _start_task: Task::ready(()),
+            ..Self::blank(cwd, mode, Lifecycle::Starting)
         };
         this.recall_early(cx);
         this.show_preview(cx);
@@ -433,7 +360,7 @@ impl PiSession {
             Err(error) => {
                 let message = start_error(options, &error);
                 // An empty chat shows the message itself; a preview shown meanwhile hides it.
-                this._preview_task = Task::ready(());
+                this.preview.cancel();
                 if !this.transcript.items().is_empty() {
                     this.push_notice(NoticeKind::Error, message.clone(), cx);
                 }
@@ -447,6 +374,11 @@ impl PiSession {
     /// A placeholder without a pi process: nothing runs, nothing is read from disk. Shown
     /// (behind the welcome screen) until the user opens or starts a session.
     pub fn idle(cwd: PathBuf, mode: Mode) -> Self {
+        Self::blank(cwd, mode, Lifecycle::Idle)
+    }
+
+    /// A session in `cwd` that has nothing yet: the starting state of every one.
+    fn blank(cwd: PathBuf, mode: Mode, lifecycle: Lifecycle) -> Self {
         Self {
             host: None,
             mode,
@@ -457,7 +389,7 @@ impl PiSession {
             theirs: None,
             process: None,
             client: None,
-            lifecycle: Lifecycle::Idle,
+            lifecycle,
             transcript: Transcript::new(),
             in_flight: InFlight::default(),
             rate: RateMeter::default(),
@@ -468,13 +400,9 @@ impl PiSession {
             commands: Vec::new(),
             extension_status: BTreeMap::new(),
             widgets: BTreeMap::new(),
-            watchers: None,
-            watchers_opened: false,
-            outbox: VecDeque::new(),
+            watchers: Watchers::default(),
+            outgoing: Outgoing::default(),
             local_model: None,
-            sending: None,
-            queued: QueuedPrompts::default(),
-            clearing_queue: 0,
             awaiting_start: false,
             runs_started: 0,
             compaction: Compaction::default(),
@@ -482,9 +410,8 @@ impl PiSession {
             pending_model: None,
             inherited: None,
             _event_pump: Task::ready(()),
-            preview: Preview::None,
+            preview: Preview::default(),
             early: Early::default(),
-            _preview_task: Task::ready(()),
             naming: Naming::NotYet,
             _naming_task: Task::ready(()),
             _start_task: Task::ready(()),
@@ -607,9 +534,9 @@ impl PiSession {
     /// [`Self::is_busy`] without shell commands.
     fn agent_busy(&self) -> bool {
         self.shows_working()
-            || self.sending.is_some()
+            || self.outgoing.is_sending()
             || self.awaiting_start
-            || !self.outbox.is_empty()
+            || self.outgoing.has_waiting()
     }
 
     pub fn model(&self) -> Option<&Model> {
@@ -665,25 +592,21 @@ impl PiSession {
 
     /// The `monitor` tool's watchers, running and recently ended; `None` before the first.
     pub fn watchers(&self) -> Option<&sandbox::monitor::State> {
-        self.watchers.as_ref()
+        self.watchers.state()
     }
 
     /// Whether a watcher runs or a wake-up waits: pi must stay alive for it, also in the
     /// background.
     pub fn is_watching(&self) -> bool {
         matches!(self.lifecycle, Lifecycle::Starting | Lifecycle::Ready)
-            && self
-                .watchers
-                .as_ref()
-                .is_some_and(sandbox::monitor::State::is_active)
+            && self.watchers.is_active()
     }
 
     /// True once, when this session's first watcher started: the Watchers tab opens by itself
     /// then, and stays as the user leaves it afterwards.
     pub fn take_watchers_opening(&mut self) -> bool {
-        let first = !self.watchers_opened && self.is_watching();
-        self.watchers_opened |= first;
-        first
+        let watching = self.is_watching();
+        self.watchers.take_opening(watching)
     }
 
     /// Stops watcher `id` through the extension's command, which runs even mid-turn.
@@ -755,7 +678,7 @@ impl PiSession {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.transcript.items().is_empty() && self.outbox.is_empty()
+        self.transcript.items().is_empty() && !self.outgoing.has_waiting()
     }
 
     /// Whether nothing was sent in this conversation yet. pi writes a session's file with its
@@ -766,7 +689,7 @@ impl PiSession {
         !resumed
             && !self.is_idle()
             && !self.is_busy()
-            && self.outbox.is_empty()
+            && !self.outgoing.has_waiting()
             && self.transcript.items().iter().all(|item| {
                 use transcript::ItemKind::{Bash, Notice};
                 matches!(item.kind, Bash { .. } | Notice(_))

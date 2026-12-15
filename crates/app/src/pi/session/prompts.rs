@@ -15,7 +15,7 @@ impl PiSession {
         // Only a visible run can be steered; anything sent before it shows (typed while pi
         // starts, or right after another message) waits its turn as a follow-up.
         let follow_up = follow_up || !self.is_running();
-        self.outbox.push_back(PendingPrompt {
+        self.outgoing.push(PendingPrompt {
             text,
             images,
             follow_up,
@@ -161,18 +161,21 @@ impl PiSession {
 
     /// Sends the next waiting prompt once pi is ready and has answered the previous one.
     pub(super) fn flush_outbox(&mut self, cx: &mut Context<Self>) {
-        if self.sending.is_some() || self.lifecycle != Lifecycle::Ready || self.holds_prompts() {
+        if self.outgoing.is_sending() || self.lifecycle != Lifecycle::Ready || self.holds_prompts()
+        {
             return;
         }
         let Some(client) = self.client.clone() else {
             return;
         };
-        if self.outbox.is_empty() || self.waits_for_local_model(cx) {
+        if !self.outgoing.has_waiting() || self.waits_for_local_model(cx) {
             return;
         }
-        let Some(prompt) = self.outbox.pop_front() else {
+        let first = self.is_first_prompt();
+        let Some(prompt) = self.outgoing.send_next(self.runs_started, first) else {
             return;
         };
+        let (text, images) = (prompt.text.clone(), prompt.images.clone());
         // pi ignores the behaviour while idle and queues the prompt while a run is active.
         let behavior = Some(if prompt.follow_up {
             StreamingBehavior::FollowUp
@@ -182,14 +185,6 @@ impl PiSession {
         if self.mode == Mode::Chat && self.web_mode() != WebMode::Off {
             crate::pi::search_server::start_if_used(cx);
         }
-        let (text, images) = (prompt.text.clone(), prompt.images.clone());
-        self.queued
-            .sending(&text, prompt.images.clone(), prompt.follow_up);
-        self.sending = Some(Sending {
-            prompt,
-            runs_before: self.runs_started,
-            first: self.is_first_prompt(),
-        });
         cx.spawn(async move |this, cx| {
             let result = client.prompt(text, images, behavior).await;
             if matches!(result, Err(RpcError::Disconnected)) {
@@ -210,12 +205,12 @@ impl PiSession {
         cx: &mut Context<Self>,
     ) {
         // pi stopped, and the prompt was given back already.
-        let Some(sent) = self.sending.take() else {
+        let Some(sent) = self
+            .outgoing
+            .answered(matches!(result, Ok(Disposition::Queued)))
+        else {
             return;
         };
-        if !matches!(result, Ok(Disposition::Queued)) {
-            self.queued.not_queued();
-        }
         match result {
             Ok(Disposition::Started) => {
                 // Unless its run already showed up: then the transcript tracks it.
@@ -225,7 +220,6 @@ impl PiSession {
             // Joins the active run, which the transcript tracks.
             Ok(Disposition::Queued) => {
                 self.consider_naming(&sent, cx);
-                self.queued.accepted();
             }
             // A command: nothing was said.
             Ok(Disposition::Handled) => {}
@@ -234,7 +228,7 @@ impl PiSession {
             Err(error) => {
                 // The ones behind it go back too: sent now, they would be refused as well, or
                 // be answered without it.
-                self.outbox.push_front(sent.prompt);
+                self.outgoing.put_back(sent.prompt);
                 self.return_outbox(cx);
                 self.report(&error, cx);
             }
@@ -258,17 +252,9 @@ impl PiSession {
         &mut self,
         cx: &mut Context<Self>,
     ) -> (Vec<String>, Vec<ImageContent>) {
-        if self.outbox.is_empty() {
+        let Some((texts, images)) = self.outgoing.take_waiting() else {
             return (Vec::new(), Vec::new());
-        }
-        let mut texts = Vec::new();
-        let mut images = Vec::new();
-        for prompt in self.outbox.drain(..) {
-            if !prompt.text.is_empty() {
-                texts.push(prompt.text);
-            }
-            images.extend(prompt.images);
-        }
+        };
         self.report_busy(cx);
         cx.notify();
         (texts, images)
@@ -283,14 +269,14 @@ impl PiSession {
 
     /// Prompts typed but not sent to pi yet (pi is starting, or busy with the previous one).
     pub fn pending_prompts(&self) -> impl Iterator<Item = (&str, usize, bool)> {
-        self.outbox
-            .iter()
+        self.outgoing
+            .waiting()
             .map(|prompt| (prompt.text.as_str(), prompt.images.len(), prompt.follow_up))
     }
 
     /// Cancels the `index`th prompt waiting to be sent and returns it to the composer.
     pub fn cancel_pending(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(prompt) = self.outbox.remove(index) {
+        if let Some(prompt) = self.outgoing.remove_waiting(index) {
             cx.emit(SessionEvent::RestoreToEditor {
                 text: prompt.text,
                 images: prompt.images,
@@ -346,15 +332,19 @@ impl PiSession {
         client: PiClient,
         cx: &mut Context<Self>,
     ) -> Task<(Vec<String>, Vec<ImageContent>)> {
-        self.clearing_queue += 1;
+        self.outgoing.clearing();
         cx.spawn(async move |this, cx| {
             let cleared = client.clear_queue().await;
             this.update(cx, |this, _| {
-                this.clearing_queue -= 1;
+                let images = this.outgoing.cleared(
+                    cleared
+                        .as_ref()
+                        .ok()
+                        .map(|cleared| (&cleared.steering[..], &cleared.follow_up[..])),
+                );
                 let Ok(cleared) = cleared else {
                     return (Vec::new(), Vec::new());
                 };
-                let images = this.queued.take(&cleared.steering, &cleared.follow_up);
                 let texts = cleared.steering.into_iter().chain(cleared.follow_up);
                 // One with only images has no text.
                 (texts.filter(|text| !text.is_empty()).collect(), images)

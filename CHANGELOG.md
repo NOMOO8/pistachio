@@ -6,6 +6,36 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-15
+
+### Changed
+
+- **A cleaner update card.** The update card and the "What's new" card show the changes by
+  section, each with its symbol (New, Changed, Fixed, Security), and each change as its title
+  and what it does, instead of the raw release notes. The header says which version you have and
+  when the new one came out, with a link to the release notes. **Update to 0.8.4** says which
+  version it installs, and **Continue** sits in the middle.
+- **A tidier Google Drive section.** In Settings → Projects & file sharing, the Google Drive
+  section is centered under its title: what the account is for, with **Sign in with Google**
+  below it. Signed in, it shows the account's initials, name and email, with **Use another
+  account** and **Sign out** under them.
+
+### Fixed
+
+- **Settings → Tools opens at once.** It showed "Asking pi…" for a second or two while pi
+  started to report its tools. It now shows pi's last report straight away and updates it when
+  pi answers.
+- **Errors in chats are readable.** A reply that failed showed the server's raw JSON on one
+  line that ran off the side. Errors now say what went wrong in a few words ("The server
+  refused the request (400)"), then the server's own message, in plain words where it is a known
+  case ("gpt2_35m_chat can't use tools, and pi needs a model that can"). **Details** shows the
+  raw text and **Copy** copies it. A server that can't be reached says which address doesn't
+  answer.
+- **A model's context can't be too small to answer.** pi always keeps 4,096 tokens of the
+  context free, so with a context of 4,096 or less every answer stopped after one token. Models
+  now refuses to save such a context, and warns when it is below 8,192, as answers may be cut
+  short.
+
 ## [0.8.3] - 2026-12-13
 
 ### Added
@@ -1491,7 +1521,8 @@ chats, skills and model management. Changes since the last private build:
 - A corrupt `hosts.json` is kept as a backup.
 - A remembered terminal height can no longer squeeze out the chat.
 
-[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/seba2390/pistachio/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/seba2390/pistachio/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/seba2390/pistachio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/seba2390/pistachio/compare/v0.8.0...v0.8.1

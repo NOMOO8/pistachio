@@ -567,6 +567,11 @@ impl ChatView {
         default != self.toggled.contains(&key)
     }
 
+    /// Whether the user opened `key`, which starts closed whatever Ctrl+O says.
+    pub(crate) fn is_toggled(&self, key: BlockKey) -> bool {
+        self.toggled.contains(&key)
+    }
+
     pub(crate) fn toggle_block(&mut self, key: BlockKey, row: usize, cx: &mut Context<Self>) {
         if !self.toggled.remove(&key) {
             self.toggled.insert(key);

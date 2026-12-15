@@ -91,7 +91,7 @@ pub enum Look {
     /// [`crate::app::ui_state::UiState::image_scan_shown`]).
     NotYet,
     /// Since when; `found` once the scan ended, which still shows until
-    /// [`crate::models::local::SCAN_TIME`] passed.
+    /// [`crate::ui::hardware::SCAN_TIME`] passed.
     Scanning {
         since: Instant,
         found: bool,
@@ -248,7 +248,7 @@ impl Imaging {
         // Long enough to see that it looked; a scan is often quicker.
         let shown = cx
             .background_executor()
-            .timer(crate::models::local::SCAN_TIME);
+            .timer(crate::ui::hardware::SCAN_TIME);
         cx.spawn(async move |this, cx| {
             scanned.await;
             let _ = this.update(cx, |this, cx| {

@@ -185,7 +185,9 @@ API provider model
 
 For a server, Pistachio asks which models it has and you tick the ones to add. Their context
 size, longest answer, and whether they think or see pictures are filled in as far as the server
-says, and can be changed. A model can be tested with a short message before it is added, and
+says, and can be changed. pi always keeps 4,096 tokens of the context free, so a context of
+4,096 or less leaves no room for an answer and can't be saved; below 8,192 a warning says that
+answers may be cut short. A model can be tested with a short message before it is added, and
 added by its ID when the server has no list. When an online service lists no models for your key,
 the key may be limited to certain models (every other one is then refused, often with
 "Forbidden"): Pistachio says so, and the key's settings where you made it decide.

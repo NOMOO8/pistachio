@@ -383,7 +383,8 @@ Everything Pistachio does, in detail. For installation see the [README](../READM
   model Pistachio downloaded is also stopped and deleted, with its engine unless another local
   model uses it. A server is asked which models it has, and they are ticked in a list; their
   context, longest answer and whether they think or see pictures are filled in as far as the
-  server says. A reply that runs out of room (the model's longest answer) says so, and for a model
+  server says; a context of 4,096 tokens or less (what pi keeps free) can't be saved, and one
+  below 8,192 gets a warning. A reply that runs out of room (the model's longest answer) says so, and for a model
   on a server **Raise the longest answer…** opens its fields with the cursor in that one. Models
   can be tested with a short message before they are added, and added by their ID when a server
   has no list. Adding a thinking model from a server on your own devices checks
@@ -791,13 +792,15 @@ the Sandboxing & Security page light up under the pointer and scroll by themselv
   the tools read as pi starts (`PISTACHIO_TOOL_TEXTS`); **Use the original text** undoes it.
   Changes apply to conversations started afterwards. pi is asked for them when the page is shown: a pi that keeps
   no session, started like a conversation of each mode, reports them through a small extension
-  (`~/.pi/agent/pistachio/tools/tools-probe.ts`) and quits.
+  (`~/.pi/agent/pistachio/tools/tools-probe.ts`) and quits. Its last report is kept
+  (`last-chat-tools.json`, `last-code-tools.json` there) and shown at once while pi is asked
+  again.
 
 The app's own settings live in `~/.pi/agent/pistachio/settings.json`.
 
 **Updates.** When Pistachio opens (and from **Check for Updates…** in the Pistachio menu or
 Settings) it asks GitHub for the latest release. If there is a newer one, a prompt in the middle
-of the window shows what's new. **Update** installs it the way Pistachio was installed and opens
+of the window shows what's new. **Update to …** installs it the way Pistachio was installed and opens
 the new version: `brew upgrade --cask pistachio` for a Homebrew install on macOS (otherwise the
 new app replaces the old one), the .deb or .rpm on Linux (the system asks for your password) or
 the binary the tarball installed, and `pistachio.exe` on Windows (also when the installer put it
@@ -813,7 +816,9 @@ image models, SearXNG) first checks that the internet can be reached. When it ca
 crossed-out Wi-Fi icon and says **No internet**, and nothing starts; clicking it checks again.
 Nothing watches the network: it is asked when downloads are shown and when one is asked for.
 
-**What's new.** After an update, Pistachio shows what changed since the version you had.
+**What's new.** After an update, Pistachio shows what changed since the version you had. Both
+this card and the update card list the changes by section (New, Changed, Fixed, Security, each
+with its own symbol), each change as its title and what it does, with a link to the release notes.
 
 **Crash reports.** When the app panics, it writes a report to `~/.pi/agent/pistachio/crashes/`
 (the version, system, thread, where it panicked, the message and a backtrace, with the home folder
@@ -822,6 +827,10 @@ shown as `~`; the last 10 are kept). The next start shows a card: **Show report*
 in (the backtrace cut to fit the address, plus the system's version and how Pistachio was
 installed), for you to post or not. Nothing is sent by the app. A report is offered once. Only Rust
 panics are caught: a crash in native code (a graphics driver, a C library) skips the report.
+
+**Errors in chats.** A failed reply or an error notice says what went wrong in a few words ("The
+server refused the request (400)", "Can't reach the server"), then the server's message, in
+plain words for known cases; **Details** shows pi's raw text and **Copy** copies it.
 
 **Log file.** `~/.pi/agent/pistachio/logs/pistachio.log` keeps events and errors, so a problem can
 be looked into afterwards: each start (version, system, how Pistachio was installed), pi starting

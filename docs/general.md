@@ -451,14 +451,17 @@ the pi program. If pi is nowhere, a card says so:
 ## Updates
 
 When Pistachio opens, it asks GitHub for the latest release (no personal data is sent). If
-there is a newer one, a prompt shows what's new:
+there is a newer one, a card shows what's new in it, by section (New, Changed, Fixed, Security),
+with a link to the full release notes:
 
-- **Update** installs it the way Pistachio was installed (Homebrew, the app bundle, the
+- **Update to …** installs it the way Pistachio was installed (Homebrew, the app bundle, the
   `.deb` or `.rpm`, the tarball's binary, or `pistachio.exe` on Windows), checked against GitHub's checksum, and opens the
   new version. If anything fails, the old version stays.
-- **Download instead** opens the download in your browser. A version can also be skipped.
+- **Later** asks again next time, and **Skip this version** waits for the one after it.
+- If installing fails, **Download instead** opens the download in your browser.
 
-Nothing is downloaded without a yes. After an update, Pistachio shows what changed.
+Nothing is downloaded without a yes. After an update, the same card shows what changed since the
+version you had, and **Continue** closes it.
 
 Every download in Pistachio (updates, local models, document parsers, speech, naming and image
 models, SearXNG) first checks that the internet can be reached. When it can't, its button shows a
@@ -482,6 +485,10 @@ its message and the steps that led there, with your home folder written as `~`; 
 conversations is in it. Crashes in native code (a graphics driver, say) can't be caught this way.
 
 ## Log file
+
+An error in a chat says what went wrong in a few words, then the server's own message (in plain
+words for known cases, such as a model that can't use tools). **Details** shows the text pi gave,
+and **Copy** copies it, to paste into an issue.
 
 Pistachio keeps a log of events and errors in `~/.pi/agent/pistachio/logs/pistachio.log`, so a
 problem can be looked into after it happened: pi starting and stopping (when pi stops on its own,

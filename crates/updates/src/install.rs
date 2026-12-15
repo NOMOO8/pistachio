@@ -837,6 +837,7 @@ mod tests {
             page_url: String::new(),
             download_url: None,
             notes: String::new(),
+            published: None,
             assets,
         }
     }

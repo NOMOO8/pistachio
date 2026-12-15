@@ -45,7 +45,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("sidebar", &["app", "chat", "hosts", "naming", "projects"]),
     ("skills", &["app", "hosts", "pi"]),
     ("stt", &["app", "models", "ui"]),
-    ("ui", &["app", "hosts", "models"]),
+    ("ui", &["app"]),
     (
         "window",
         &[

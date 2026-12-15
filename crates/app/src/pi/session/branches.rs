@@ -348,7 +348,7 @@ impl PiSession {
                 }
                 this.stats = stats;
                 // Another session in pi: the old one's queue and compaction are over.
-                this.queued.clear();
+                this.outgoing.forget_queue();
                 this.compaction.running = false;
                 cx.emit(SessionEvent::Reloaded);
                 cx.emit(SessionEvent::SessionFileChanged);

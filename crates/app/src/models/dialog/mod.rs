@@ -643,12 +643,17 @@ fn label(text: impl Into<SharedString>, cx: &App) -> Div {
 
 /// A labeled field.
 fn field(name: &'static str, input: &Entity<InputState>, cx: &App) -> Div {
+    labeled(name, Input::new(input).aria_label(name), cx)
+}
+
+/// A labeled field drawn as given.
+fn labeled(name: &'static str, input: Input, cx: &App) -> Div {
     v_flex()
         .flex_1()
         .min_w_0()
         .gap_1()
         .child(label(name, cx))
-        .child(Input::new(input).aria_label(name))
+        .child(input)
 }
 
 /// The bottom of a screen: what is wrong, and the buttons.

@@ -489,7 +489,7 @@ fn confirm(
                 let size = if installed.size > 0 {
                     format!(
                         ", about {}",
-                        crate::models::store::size_label(installed.size)
+                        crate::ui::download::size_label(installed.size)
                     )
                 } else {
                     String::new()

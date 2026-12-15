@@ -8,7 +8,8 @@
 
 use titles::local::Arch;
 
-use crate::models::store::{Downloadable, Fetch, ModelFile, size_label};
+use crate::models::store::{Downloadable, Fetch, ModelFile};
+use crate::ui::download::size_label;
 
 /// A file and the pinned repository revision it comes from.
 #[derive(Debug)]

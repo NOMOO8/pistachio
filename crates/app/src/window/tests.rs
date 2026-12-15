@@ -507,6 +507,7 @@ fn an_update_check_shows_one_notification(cx: &mut TestAppContext) {
         page_url: String::new(),
         download_url: None,
         notes: String::new(),
+        published: None,
         assets: Vec::new(),
     };
     done(Ok(Some(release)), cx);

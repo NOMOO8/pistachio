@@ -358,19 +358,6 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// `94 KB`, `639 MB`, `1.0 GB`.
-#[allow(clippy::cast_precision_loss)] // display only
-pub fn size_label(bytes: u64) -> String {
-    let mb = bytes as f64 / 1_000_000.;
-    if mb >= 1000. {
-        format!("{:.1} GB", mb / 1000.)
-    } else if bytes > 0 && mb < 1. {
-        format!("{:.0} KB", mb * 1000.)
-    } else {
-        format!("{mb:.0} MB")
-    }
-}
-
 /// Checks a catalog's pins: full commit revisions, SHA-256 digests and sizes (for tests).
 #[cfg(test)]
 pub fn assert_pinned(model: &impl Downloadable) {
@@ -408,7 +395,7 @@ pub fn assert_pinned(model: &impl Downloadable) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Downloadable, Fetch, VERIFIED, is_installed, sha256_file, size_label};
+    use super::{Downloadable, Fetch, VERIFIED, is_installed, sha256_file};
     use std::fs;
 
     struct Fake;
@@ -467,11 +454,5 @@ mod tests {
             sha256_file(&path).unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-    }
-
-    #[test]
-    fn size_labels() {
-        assert_eq!(size_label(670_576_784), "671 MB");
-        assert_eq!(size_label(1_036_613_791), "1.0 GB");
     }
 }

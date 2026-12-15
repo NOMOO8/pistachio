@@ -6,6 +6,7 @@
 
 pub mod command;
 mod context;
+pub mod error;
 pub mod explore;
 mod format;
 mod history;

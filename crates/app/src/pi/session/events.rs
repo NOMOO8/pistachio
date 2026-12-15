@@ -126,22 +126,19 @@ impl PiSession {
             self.apply_preview(messages, selection, cx);
             return;
         }
-        self.preview = Preview::Reading;
-        self._preview_task = cx.spawn(async move |this, cx| {
+        self.preview.reading(cx.spawn(async move |this, cx| {
             let (messages, selection) = cx
                 .background_executor()
                 .spawn(async move { read_preview(&file) })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                if this.preview == Preview::Reading {
-                    this.preview = Preview::None;
-                }
+                this.preview.read();
                 this.apply_preview(messages, selection, cx);
                 cx.emit(SessionEvent::MetaChanged);
                 cx.emit(SessionEvent::Reloaded);
                 cx.notify();
             });
-        });
+        }));
     }
 
     pub(super) fn apply_preview(
@@ -156,7 +153,7 @@ impl PiSession {
         let Some(messages) = messages else {
             return;
         };
-        if self.preview != Preview::None {
+        if !self.preview.may_show() {
             return;
         }
         let notices = self.notices();
@@ -164,7 +161,7 @@ impl PiSession {
         for notice in notices {
             self.transcript.push_notice(notice.kind, notice.text);
         }
-        self.preview = Preview::Shown;
+        self.preview.shown();
         cx.notify();
     }
 
@@ -252,13 +249,12 @@ impl PiSession {
                     }
                     // The preview from the file is usually exactly this: keep it, so the rows
                     // (and the scroll position) stay as they are.
-                    let same =
-                        this.preview == Preview::Shown && fresh.items() == this.transcript.items();
+                    let shown = this.preview.superseded();
+                    let same = shown && fresh.items() == this.transcript.items();
                     if !same {
                         this.transcript = fresh;
                         replaced = true;
                     }
-                    this.preview = Preview::Superseded;
                     this.transcript.set_session_name(
                         name.or_else(|| this.state.as_ref().and_then(|s| s.session_name.clone())),
                     );
@@ -368,12 +364,10 @@ impl PiSession {
                     pi_rpc::protocol::Event::QueueUpdate {
                         steering,
                         follow_up,
-                    } if self.clearing_queue == 0 => self.queued.update(&steering, &follow_up),
+                    } => self.outgoing.queue_updated(&steering, &follow_up),
                     pi_rpc::protocol::Event::AgentSettled { .. } => {
                         self.awaiting_start = false;
-                        if self.clearing_queue == 0 && self.transcript.queue().is_empty() {
-                            self.queued.clear();
-                        }
+                        self.outgoing.settled(self.transcript.queue().is_empty());
                         self.refresh_stats(cx);
                         // The files the run made join its project, if they do by themselves.
                         if let (Some(project), None) = (&self.project, &self.host) {
@@ -425,19 +419,13 @@ impl PiSession {
                 self.lifecycle = Lifecycle::Exited { message };
                 self.client = None;
                 // The watchers ended with pi.
-                if self.watchers.take().is_some() {
+                if self.watchers.ended() {
                     cx.emit(SessionEvent::WatchersChanged);
                 }
-                if let Some(sent) = self.sending.take()
-                    && self.runs_started == sent.runs_before
-                {
-                    // pi stopped before it took the prompt.
-                    self.outbox.push_front(sent.prompt);
-                }
+                self.outgoing.stopped(self.runs_started);
                 self.awaiting_start = false;
                 self.compaction.sent = false;
                 self.compaction.running = false;
-                self.queued = QueuedPrompts::default();
                 self.return_outbox(cx);
                 cx.emit(SessionEvent::MetaChanged);
             }
@@ -482,9 +470,7 @@ impl PiSession {
                 widget_lines,
                 ..
             } if widget_key == sandbox::monitor::KEY => {
-                self.watchers = widget_lines
-                    .as_deref()
-                    .and_then(sandbox::monitor::State::parse);
+                self.watchers.set(widget_lines.as_deref());
                 cx.emit(SessionEvent::WatchersChanged);
             }
             ExtensionUiMethod::SetWidget {
