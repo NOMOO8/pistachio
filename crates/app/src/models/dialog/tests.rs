@@ -433,7 +433,7 @@ fn a_context_too_small_for_an_answer(cx: &mut TestAppContext) {
             .context_window,
         None
     );
-    press("cmd-a", cx);
+    cx.simulate_keystrokes("secondary-a");
     cx.simulate_input("6,000");
     press("enter", cx);
     assert_eq!(error(cx), None);
