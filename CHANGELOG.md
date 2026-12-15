@@ -13,6 +13,10 @@ All notable changes to Pistachio are listed here. The format follows
   and what it does, instead of the raw release notes. The header says which version you have and
   when the new one came out, with a link to the release notes. **Update to 0.8.4** says which
   version it installs, and **Continue** sits in the middle.
+- **A tidier Google Drive section.** In Settings → Projects & file sharing, the Google Drive
+  section is centered under its title: what the account is for, with **Sign in with Google**
+  below it. Signed in, it shows the account's initials, name and email, with **Use another
+  account** and **Sign out** under them.
 
 ### Fixed
 

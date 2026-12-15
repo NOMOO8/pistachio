@@ -42,8 +42,8 @@ use widgets::code_colors::CodeColors;
 use widgets::spinner::IndicatorStyle;
 use widgets::{AppIcon, PiField};
 
-pub(super) use small_pages::google_account;
 use small_pages::naming_page;
+pub(super) use small_pages::{GOOGLE_ACCOUNT_ABOUT, google_account};
 
 /// What the window does for the page (dialogs and connections live there).
 #[derive(Debug, Clone)]

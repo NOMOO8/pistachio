@@ -309,17 +309,20 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
         )
 }
 
-/// The Google account shared projects use: who is signed in, with Use another account and
-/// Sign out; Google's button when signed out; Cancel while the browser's sign-in page is open.
+/// The Google account shared projects use, centered under the section's title: what it is for
+/// and Google's button when signed out; who is signed in, with Use another account and Sign out;
+/// Cancel while the browser's sign-in page is open.
 pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> AnyElement {
     use crate::projects::google::Google;
     let theme = cx.theme();
     let (muted, danger) = (theme.muted_foreground, theme.danger);
+    let accent = widgets::theme::palette(cx).accent_icon;
+    let centered = || v_flex().w_full().items_center().text_center();
     let Some(google) = cx.try_global::<Google>() else {
         return div().into_any_element();
     };
     if !google.available() {
-        return div()
+        return centered()
             .text_sm()
             .text_color(muted)
             .child("This copy of Pistachio was built without Google sign-in.")
@@ -327,24 +330,32 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
     }
     if let Some(account) = google.account() {
         let has_name = !account.name.trim().is_empty();
-        return v_flex()
-            .items_end()
-            .gap_2()
+        return centered()
             .child(
-                v_flex()
-                    .items_end()
-                    .child(div().text_sm().child(account.label().to_owned()))
-                    .when(has_name, |this| {
-                        this.child(
-                            div()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(account.email.clone()),
-                        )
-                    }),
+                div()
+                    .size(px(32.))
+                    .mb_1p5()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(accent.opacity(0.2))
+                    .text_color(accent)
+                    .text_sm()
+                    .child(initials(account.label())),
             )
+            .child(div().text_sm().child(account.label().to_owned()))
+            .when(has_name, |this| {
+                this.child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(account.email.clone()),
+                )
+            })
             .child(
                 h_flex()
+                    .mt_2p5()
                     .gap_2()
                     .child(
                         Button::new("google-use-another-account")
@@ -362,7 +373,7 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
             .into_any_element();
     }
     if google.signing_in() {
-        return h_flex()
+        return centered()
             .gap_2()
             .text_sm()
             .text_color(muted)
@@ -376,19 +387,58 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
             .into_any_element();
     }
     let error = google.error().map(str::to_owned);
-    v_flex()
-        .items_end()
-        .gap_1()
+    centered()
+        .child(
+            div()
+                .max_w(px(420.))
+                .mb_3p5()
+                .text_sm()
+                .text_color(muted)
+                .child(GOOGLE_ACCOUNT_ABOUT),
+        )
         .child(
             widgets::google_button::sign_in_with_google("settings-google-sign-in", window, cx)
                 .on_click(|_, _, cx| Google::sign_in(cx)),
         )
         .children(error.map(|error| {
             div()
-                .max_w(px(260.))
+                .mt_1()
+                .max_w(px(320.))
                 .text_xs()
                 .text_color(danger)
                 .child(error)
         }))
         .into_any_element()
+}
+
+/// What the Google account is for, over the sign-in button.
+pub(in crate::settings) const GOOGLE_ACCOUNT_ABOUT: &str = "Shared projects in Drive sync \
+    through your Google account. Another account sees only the projects it was invited to.";
+
+/// Up to two letters for a name ("Sam Morgan": "SM"), or an email's first letter.
+fn initials(label: &str) -> String {
+    let words = if label.contains('@') {
+        vec![label]
+    } else {
+        label.split_whitespace().collect()
+    };
+    let first = |word: &&str| word.chars().next().map(|c| c.to_uppercase().to_string());
+    match words.as_slice() {
+        [] => String::new(),
+        [one] => first(one).unwrap_or_default(),
+        [one, .., last] => first(one).unwrap_or_default() + &first(last).unwrap_or_default(),
+    }
+}
+
+#[cfg(test)]
+mod initials_tests {
+    use super::initials;
+
+    #[test]
+    fn initials_of_a_name_or_an_email() {
+        assert_eq!(initials("Sam Morgan"), "SM");
+        assert_eq!(initials("Ana María de la Cruz"), "AC");
+        assert_eq!(initials("sam"), "S");
+        assert_eq!(initials("sam@example.com"), "S");
+    }
 }

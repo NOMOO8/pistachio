@@ -3,7 +3,7 @@
 //! each with whether it runs, where its files are kept and the projects one shares from it.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
+use gpui_kit::component::setting::{SettingGroup, SettingItem, SettingPage};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 
@@ -79,15 +79,10 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
                 .item(SettingItem::render(move |_, _, cx| servers(&weak, cx))),
         )
         .group(
-            SettingGroup::new().title("Google Drive").item(
-                SettingItem::new(
-                    "Google account",
-                    SettingField::render(|_, window, cx| super::view::google_account(window, cx)),
-                )
-                .description(
-                    "Shared projects in Drive sync through this account. Another account sees \
-                     only the projects it was invited to.",
-                )
+            SettingGroup::new()
+                .title("Google Drive")
+                .search_title("Google account")
+                .about(super::view::GOOGLE_ACCOUNT_ABOUT)
                 .keywords([
                     "google", "sign in", "sign out", "log out", "account", "drive",
                 ])
@@ -107,8 +102,10 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
                     "iCloud",
                     "Google login",
                     "Workspace",
-                ]),
-            ),
+                ])
+                .item(SettingItem::render(|_, window, cx| {
+                    super::view::google_account(window, cx)
+                })),
         )
 }
 
