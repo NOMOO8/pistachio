@@ -4,7 +4,8 @@ use pi_config::tools::Tool;
 use pi_sessions::Mode;
 
 use super::catalog::{
-    Offer, Switches, guideline_lines, list, offer, order, origin, summary, thousands, tokens,
+    Listing, Offer, Switches, guideline_lines, kept_listing, kept_path, list, offer, order, origin,
+    summary, thousands, tokens,
 };
 
 fn tool(name: &str, extension: Option<&str>, active: bool) -> Tool {
@@ -199,4 +200,32 @@ fn sizes_read_easily() {
 fn names_are_listed_in_words() {
     assert_eq!(list(&["grep"]), "grep");
     assert_eq!(list(&["grep", "find", "ls"]), "grep, find and ls");
+}
+
+/// pi's last report shows at once; one that is missing or can't be read means asking pi.
+#[test]
+fn the_last_report_is_shown_until_pi_answers() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        kept_listing(dir.path(), Mode::Chat),
+        Listing::Asking
+    ));
+    std::fs::write(
+        kept_path(dir.path(), Mode::Chat),
+        r#"[{"name":"web_search","path":"builtin:web_search","active":true}]"#,
+    )
+    .unwrap();
+    match kept_listing(dir.path(), Mode::Chat) {
+        Listing::Listed(tools) => assert_eq!(tools[0].name, "web_search"),
+        other => panic!("expected the kept tools, got {other:?}"),
+    }
+    assert!(matches!(
+        kept_listing(dir.path(), Mode::Code),
+        Listing::Asking
+    ));
+    std::fs::write(kept_path(dir.path(), Mode::Code), "not json").unwrap();
+    assert!(matches!(
+        kept_listing(dir.path(), Mode::Code),
+        Listing::Asking
+    ));
 }

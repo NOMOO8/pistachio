@@ -20,6 +20,9 @@ All notable changes to Pistachio are listed here. The format follows
 
 ### Fixed
 
+- **Settings → Tools opens at once.** It showed "Asking pi…" for a second or two while pi
+  started to report its tools. It now shows pi's last report straight away and updates it when
+  pi answers.
 - **Errors in chats are readable.** A reply that failed showed the server's raw JSON on one
   line that ran off the side. Errors now say what went wrong in a few words ("The server
   refused the request (400)"), then the server's own message, in plain words where it is a known

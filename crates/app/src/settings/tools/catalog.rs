@@ -23,7 +23,8 @@ pub(super) struct Editor {
 }
 
 /// The tools of both modes, asked for once per opening of Settings (and again after a switch
-/// that changes them).
+/// that changes them). pi's last answer is kept on disk, so the page shows it at once while
+/// pi, which takes a second or two to start, is asked again.
 #[derive(Default)]
 pub struct ToolCatalog {
     pub(super) chat: Listing,
@@ -54,7 +55,10 @@ pub fn tool_catalog(cx: &mut App) -> Entity<ToolCatalog> {
         .global::<AppConfig>()
         .tools_dir
         .join(pi_config::tools::TEXTS_FILE);
+    let tools_dir = cx.global::<AppConfig>().tools_dir.clone();
     let catalog = cx.new(|_| ToolCatalog {
+        chat: kept_listing(&tools_dir, Mode::Chat),
+        code: kept_listing(&tools_dir, Mode::Code),
         texts: pi_config::tools::load_texts(&texts_path),
         texts_path,
         ..ToolCatalog::default()
@@ -86,7 +90,15 @@ impl ToolCatalog {
         let task = cx.spawn(async move |this, cx| {
             config.child_env.wait().await;
             let listing = match probe(&config, mode, &switches, cx).await {
-                Ok(tools) => Listing::Listed(tools),
+                Ok((tools, report)) => {
+                    let path = kept_path(&config.tools_dir, mode);
+                    cx.update(|cx| {
+                        crate::app::persist::save_in_background(cx, path, move |path| {
+                            std::fs::write(path, report)
+                        });
+                    });
+                    Listing::Listed(tools)
+                }
                 Err(error) => {
                     log::warn!("could not list pi's tools: {error}");
                     Listing::Failed(error)
@@ -247,14 +259,28 @@ pub(super) fn guideline_lines(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Starts a pi like a conversation in `mode` with the probe extension and reads its report.
-/// A Code one gets the optional tools that are on, as sessions do.
+/// The file pi's last report on `mode`'s tools is kept in.
+pub(super) fn kept_path(tools_dir: &Path, mode: Mode) -> PathBuf {
+    tools_dir.join(format!("last-{}-tools.json", mode_id(mode)))
+}
+
+/// pi's last report on `mode`'s tools, to show until it answers again.
+pub(super) fn kept_listing(tools_dir: &Path, mode: Mode) -> Listing {
+    std::fs::read_to_string(kept_path(tools_dir, mode))
+        .ok()
+        .and_then(|report| parse(&report))
+        .map_or(Listing::Asking, Listing::Listed)
+}
+
+/// Starts a pi like a conversation in `mode` with the probe extension and reads its report:
+/// the tools, and the report itself, to keep. A Code one gets the optional tools that are on,
+/// as sessions do.
 async fn probe(
     config: &AppConfig,
     mode: Mode,
     switches: &crate::pi::session::ToolSwitches,
     cx: &mut AsyncApp,
-) -> Result<Vec<Tool>, String> {
+) -> Result<(Vec<Tool>, String), String> {
     let dir = &config.tools_dir;
     let probe = pi_config::tools::install_probe(dir)
         .map_err(|error| format!("Could not write {}: {error}", dir.display()))?;
@@ -291,7 +317,9 @@ async fn probe(
                 } = request.method
                     && status_key == pi_config::tools::STATUS_KEY
                 {
-                    break parse(&text).ok_or_else(|| "pi's answer could not be read.".to_owned());
+                    break parse(&text)
+                        .map(|tools| (tools, text))
+                        .ok_or_else(|| "pi's answer could not be read.".to_owned());
                 }
             }
             Ok(ClientEvent::Disconnected) | Err(_) => {

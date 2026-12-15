@@ -792,7 +792,9 @@ the Sandboxing & Security page light up under the pointer and scroll by themselv
   the tools read as pi starts (`PISTACHIO_TOOL_TEXTS`); **Use the original text** undoes it.
   Changes apply to conversations started afterwards. pi is asked for them when the page is shown: a pi that keeps
   no session, started like a conversation of each mode, reports them through a small extension
-  (`~/.pi/agent/pistachio/tools/tools-probe.ts`) and quits.
+  (`~/.pi/agent/pistachio/tools/tools-probe.ts`) and quits. Its last report is kept
+  (`last-chat-tools.json`, `last-code-tools.json` there) and shown at once while pi is asked
+  again.
 
 The app's own settings live in `~/.pi/agent/pistachio/settings.json`.
 
