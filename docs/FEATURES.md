@@ -800,7 +800,7 @@ The app's own settings live in `~/.pi/agent/pistachio/settings.json`.
 
 **Updates.** When Pistachio opens (and from **Check for Updates…** in the Pistachio menu or
 Settings) it asks GitHub for the latest release. If there is a newer one, a prompt in the middle
-of the window shows what's new. **Update** installs it the way Pistachio was installed and opens
+of the window shows what's new. **Update to …** installs it the way Pistachio was installed and opens
 the new version: `brew upgrade --cask pistachio` for a Homebrew install on macOS (otherwise the
 new app replaces the old one), the .deb or .rpm on Linux (the system asks for your password) or
 the binary the tarball installed, and `pistachio.exe` on Windows (also when the installer put it

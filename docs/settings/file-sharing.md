@@ -23,9 +23,10 @@ On your devices
   after the device restarts.
 
 Google Drive
-: **Google account**: the account shared projects in Drive sync through, with **Sign out** and
-  **Use another account**; **Sign in with Google** when signed out. A copy of Pistachio built
-  without Google sign-in says so here.
+: The Google account shared projects in Drive sync through, centered under the title. Signed
+  out, it says what the account is for, with **Sign in with Google** below; signed in, the
+  account's initials, name and email, with **Use another account** and **Sign out**. A copy of
+  Pistachio built without Google sign-in says so here.
 
 To set up file sharing on a device, make a shared project: **New project** → **Shared** →
 **Host file sharing locally**.

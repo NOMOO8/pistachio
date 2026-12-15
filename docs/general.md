@@ -451,8 +451,8 @@ the pi program. If pi is nowhere, a card says so:
 ## Updates
 
 When Pistachio opens, it asks GitHub for the latest release (no personal data is sent). If
-there is a newer one, a card shows what's new in it, by section (New, Changed, Fixed), with a
-link to the full release notes:
+there is a newer one, a card shows what's new in it, by section (New, Changed, Fixed, Security),
+with a link to the full release notes:
 
 - **Update to …** installs it the way Pistachio was installed (Homebrew, the app bundle, the
   `.deb` or `.rpm`, the tarball's binary, or `pistachio.exe` on Windows), checked against GitHub's checksum, and opens the
