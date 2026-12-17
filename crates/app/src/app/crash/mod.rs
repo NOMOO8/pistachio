@@ -704,6 +704,7 @@ impl SystemInfo {
 }
 
 /// The output of a short command, trimmed, if it ran and said something.
+#[cfg(any(target_os = "macos", windows))]
 fn output(program: &str, args: &[&str]) -> Option<String> {
     let output = platform::command(program).args(args).output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();

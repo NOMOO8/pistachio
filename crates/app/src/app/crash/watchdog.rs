@@ -155,6 +155,7 @@ fn main_thread_stack() -> String {
 }
 
 /// The main thread's heaviest path in `sample`'s call graph, innermost first.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // `sample` is macOS's; tested everywhere
 fn main_thread_from_sample(text: &str) -> String {
     let Some((_, graph)) = text.split_once("Call graph:\n") else {
         return String::new();
