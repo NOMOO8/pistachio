@@ -6,6 +6,8 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-17
+
 ### Changed
 
 - **Every crash is caught, and reporting one is a click.** Before, only errors in Pistachio's own
@@ -1531,7 +1533,8 @@ chats, skills and model management. Changes since the last private build:
 - A corrupt `hosts.json` is kept as a backup.
 - A remembered terminal height can no longer squeeze out the chat.
 
-[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.4...HEAD
+[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/seba2390/pistachio/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/seba2390/pistachio/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/seba2390/pistachio/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/seba2390/pistachio/compare/v0.8.1...v0.8.2
