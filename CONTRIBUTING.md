@@ -217,7 +217,10 @@ checks scriptable:
   `models-model:<provider>/<model>` (that model's fields), `edit-models`, `speech-download`, `download-ask:<id>` (asks
   whether to download that speech or naming model, or parser).
 - Crash reports: `crash` panics on purpose in debug builds (the next start then offers the
-  report); `crash-report` shows the card for the newest unanswered report.
+  report); `crash-report` shows the card for the newest unanswered report. To try the other kinds
+  in any build, start Pistachio with `PISTACHIO_CRASH_TEST` set to `segfault`, `abort`,
+  `stack-overflow`, `out-of-memory`, `hang` (then force-quit it), `thread-panic` or `panic`; with
+  `PI_CODING_AGENT_DIR` pointing at an empty folder, your own settings and reports stay apart.
 - Skills page: `skills`, `new-skill`, `open-skill:<path>`; the Settings page: `settings`
   (`settings-models`, `settings-web`, `settings-ssh`, `settings-file-sharing`, `settings-speech`, `settings-names`, `settings-documents`, `settings-security` and `settings-tools` open those pages, `settings-git` its Git and GitHub section, `settings-at:<page>:<section>` any page scrolled to a section, 0 being General, as for the documentation's screenshots (`settings-later:<page>:<section>` does the same 8 seconds later, once a page's lists have loaded, for a section further down); after `settings-web`,
   `web-advanced` opens its advanced sections,

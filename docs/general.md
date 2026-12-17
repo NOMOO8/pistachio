@@ -559,6 +559,6 @@ Pistachio keeps its own files in `~/.pi/agent/pistachio/`:
 | `tools/texts.json` | Your edits to Pistachio's tool texts |
 | `skills/` | The skills that come with Pistachio, written again when a session starts |
 | `crashes/` | [Crash reports](#crash-reports), the last 10 |
-| `logs/` | The [log file](#log-file), and the one before it |
+| `logs/` | The [log file](#log-file) and the one before it, and while Pistachio runs, what it writes to stderr (for [crash reports](#crash-reports)) |
 
 `PISTACHIO_PI_BIN=/path/to/pi` chooses the pi to run, ahead of the setting.
