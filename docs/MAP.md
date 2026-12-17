@@ -16,7 +16,7 @@ paragraph of a folder's `mod.rs`, and run `UPDATE_MAP=1 cargo test -p pistachio 
 - `pi-install/`: Finding pi on this computer, and installing it without administrator rights
 - `pi-rpc/`: Typed client for pi's JSONL RPC mode (`pi --mode rpc`)
 - `pi-sessions/`: Index of pi's session files for the sidebar, and the file a side chat starts from
-- `platform/`: The operating system: child processes without console windows, and Windows' hardware APIs
+- `platform/`: The operating system: child processes without console windows, crashes in native code, and Windows' hardware APIs
 - `projects/`: Projects: named groups of conversations with shared files, and syncing them
 - `python-env/`: A private Python for what the app can download: uv, Python and locked packages, all pinned
 - `python-tool/`: The `python` tool of chats, run in Monty: no files, network or environment

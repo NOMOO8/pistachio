@@ -35,9 +35,14 @@ pub(super) enum Prompt {
         name: String,
         choice: ::projects::Sharing,
     },
-    /// The last run ended in a panic: offer to report it (see [`crate::app::crash`]).
+    /// The last run crashed or froze: offer to report it (see [`crate::app::crash`]).
     Crash {
         report: crate::app::crash::Report,
+        /// The version, system, how it was installed and when, in one line.
+        about: String,
+        /// What the issue says about the computer and pi, read in the background once the
+        /// card is up.
+        system: Option<crate::app::crash::SystemInfo>,
         /// The whole report is shown.
         details: bool,
     },
@@ -137,23 +142,74 @@ impl MainWindow {
         else {
             return;
         };
+        let os = crate::app::crash::os_version();
+        let system = match std::env::consts::OS {
+            "macos" => format!("macOS {}", os.as_deref().unwrap_or_default()),
+            _ => os.unwrap_or_else(|| std::env::consts::OS.to_owned()),
+        };
+        let when = std::time::UNIX_EPOCH + Duration::from_secs(report.time);
+        let about = format!(
+            "Pistachio {} · {} ({}) · {} · {} ago",
+            report.version,
+            system.trim(),
+            std::env::consts::ARCH,
+            crate::app::crash::installed(),
+            widgets::relative_time(when, std::time::SystemTime::now()),
+        );
         self.show_prompt(
             Prompt::Crash {
                 report,
+                about,
+                system: None,
                 details: false,
             },
             window,
             cx,
         );
+        // pi's version takes a moment (it starts Node): read it all now, before Report.
+        let (program, env) = {
+            let config = cx.global::<AppConfig>();
+            (config.pi_program.clone(), config.child_env.clone())
+        };
+        cx.spawn(async move |this, cx| {
+            let system = cx
+                .background_executor()
+                .spawn(async move {
+                    let pi = ::platform::command(&program)
+                        .arg("--version")
+                        .envs(env.vars().iter().cloned())
+                        .stdin(std::process::Stdio::null())
+                        .output()
+                        .ok()
+                        .filter(|output| output.status.success())
+                        .and_then(|output| {
+                            String::from_utf8_lossy(&output.stdout)
+                                .lines()
+                                .last()
+                                .map(|line| line.trim().to_owned())
+                        });
+                    crate::app::crash::SystemInfo::read(pi)
+                })
+                .await;
+            let _ = this.update(cx, |this, _| {
+                if let Some(Prompt::Crash { system: slot, .. }) = this.update_prompt.as_mut() {
+                    *slot = Some(system);
+                }
+            });
+        })
+        .detach();
     }
 
     /// Opens a new GitHub issue with the crash report filled in, in the browser.
     fn report_crash(&mut self, cx: &mut Context<Self>) {
-        let Some(Prompt::Crash { report, .. }) = &self.update_prompt else {
+        let Some(Prompt::Crash { report, system, .. }) = &self.update_prompt else {
             return;
         };
-        let os = crate::app::crash::os_version();
-        let url = report.issue_url(os.as_deref(), &crate::app::crash::installed());
+        // Clicked before the details were read: all but pi's version, now.
+        let system = system
+            .clone()
+            .unwrap_or_else(|| crate::app::crash::SystemInfo::read(None));
+        let url = report.issue_url(&system);
         cx.open_url(&url);
         self.dismiss_update_prompt(cx);
     }
@@ -370,7 +426,12 @@ impl MainWindow {
                 from,
                 notes,
             } => render_whats_new(version, from, notes, cx),
-            Prompt::Crash { report, details } => render_crash(report, *details, cx),
+            Prompt::Crash {
+                report,
+                about,
+                details,
+                ..
+            } => render_crash(report, about, *details, cx),
             Prompt::Sharing { name, choice, .. } => render_sharing(name, *choice, cx),
         };
         let card = v_flex()
@@ -722,97 +783,133 @@ fn render_whats_new(
         .into_any_element()
 }
 
-/// The last run ended in a panic: what happened, the report on request, and Report, which
-/// opens a GitHub issue with it filled in for the user to post.
+/// The last run crashed or froze: the start of the report, the whole of it on request, and
+/// Report on GitHub, which opens an issue with all of it filled in for the user to submit.
 fn render_crash(
     report: &crate::app::crash::Report,
+    about: &str,
     details: bool,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let (muted, border, foreground) = (theme.muted_foreground, theme.border, theme.foreground);
+    let (muted, border, foreground, danger, well) = (
+        theme.muted_foreground,
+        theme.border,
+        theme.foreground,
+        theme.danger,
+        theme.background,
+    );
     let mono = theme.mono_font_family.clone();
-    let text = report.to_text();
-    let shown: SharedString = if details {
-        text.clone().into()
+    let accent = widgets::theme::palette(cx).accent;
+    let (headline, lines) = report.preview();
+    let shown = if details {
+        div()
+            .text_color(foreground)
+            .whitespace_normal()
+            .child(SharedString::from(report.to_text()))
     } else {
-        format!("{}\n{}", report.summary(), report.location).into()
+        v_flex()
+            .child(div().text_color(danger).child(SharedString::from(headline)))
+            .children(lines.into_iter().enumerate().map(|(at, line)| {
+                div()
+                    .text_color(if at == 0 { foreground } else { muted })
+                    .child(SharedString::from(line))
+            }))
+            .child(
+                div()
+                    .mt_1p5()
+                    .text_color(muted.opacity(0.8))
+                    .child(SharedString::from(about.to_owned())),
+            )
     };
     v_flex()
         .gap_4()
-        .child(header(
-            AppIcon::Bug,
-            "Pistachio quit unexpectedly last time".into(),
-            format!("Version {}. Sorry about that.", report.version),
-            cx,
-        ))
-        .child(div().text_sm().text_color(muted).child(
-            "Reporting it helps fix it. Report opens a new issue on GitHub with the \
-                     report filled in; you see it, and decide whether to post it. Your home \
-                     folder is shown as ~, and nothing from your conversations is in it.",
-        ))
+        .child(
+            v_flex()
+                .items_center()
+                .gap_1p5()
+                .child(
+                    div()
+                        .mb_1()
+                        .size(px(44.))
+                        .rounded_full()
+                        .bg(accent.alpha(0.14))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            component::Icon::from(AppIcon::Bug)
+                                .size_5()
+                                .text_color(accent),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_lg()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(foreground)
+                        .child(if report.hung() {
+                            "Pistachio stopped responding last time"
+                        } else {
+                            "Pistachio crashed last time"
+                        }),
+                )
+                .child(div().text_sm().text_center().text_color(muted).child(
+                    "Report on GitHub opens an issue with the whole report filled in. You only \
+                     press Submit.",
+                )),
+        )
         .child(
             div()
                 .id("crash-report")
-                .max_h(px(if details { 300. } else { 90. }))
+                .max_h(px(if details { 300. } else { 200. }))
                 .overflow_y_scroll()
-                .p_3()
+                .px_3p5()
+                .py_3()
                 .rounded_lg()
                 .border_1()
                 .border_color(border)
+                .bg(well)
                 .font_family(mono)
                 .text_xs()
-                .text_color(foreground)
-                .whitespace_normal()
+                .line_height(relative(1.7))
                 .child(shown),
         )
         .child(
             h_flex()
                 .w_full()
-                .justify_between()
+                .items_center()
                 .gap_2()
                 .child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new("crash-details")
-                                .quiet(cx)
-                                .label(if details {
-                                    "Hide report"
-                                } else {
-                                    "Show report"
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if let Some(Prompt::Crash { details, .. }) =
-                                        this.update_prompt.as_mut()
-                                    {
-                                        *details = !*details;
-                                        cx.notify();
-                                    }
-                                })),
-                        )
-                        .child(Button::new("crash-copy").quiet(cx).label("Copy").on_click(
-                            move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            },
-                        )),
+                    Button::new("crash-details")
+                        .quiet(cx)
+                        .label(if details {
+                            "Hide the full report"
+                        } else {
+                            "Show the full report"
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(Prompt::Crash { details, .. }) = this.update_prompt.as_mut()
+                            {
+                                *details = !*details;
+                                cx.notify();
+                            }
+                        })),
+                )
+                .child(div().flex_1())
+                .child(
+                    Button::new("crash-dismiss")
+                        .quiet(cx)
+                        .label("Not now")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dismiss_update_prompt(cx);
+                        })),
                 )
                 .child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new("crash-dismiss")
-                                .label("Dismiss")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.dismiss_update_prompt(cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("crash-report-issue")
-                                .primary()
-                                .label("Report…")
-                                .on_click(cx.listener(|this, _, _, cx| this.report_crash(cx))),
-                        ),
+                    Button::new("crash-report-issue")
+                        .light(AppIcon::Github, cx)
+                        .label("Report on GitHub")
+                        .on_click(cx.listener(|this, _, _, cx| this.report_crash(cx))),
                 ),
         )
         .into_any_element()

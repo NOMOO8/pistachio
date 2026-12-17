@@ -379,11 +379,22 @@ mod unix {
         fn shell(dir: &Path, rc: &str) -> OsString {
             use std::os::unix::fs::PermissionsExt as _;
             let path = dir.join("shell");
+            let draft = dir.join("shell.txt");
             std::fs::write(
-                &path,
+                &draft,
                 format!("#!/bin/sh\n[ \"$1 $2 $3\" = '-l -i -c' ] || exit 9\n{rc}\neval \"$4\"\n"),
             )
             .unwrap();
+            // `cp` writes the script, not this process: a test running beside this one may
+            // fork just as a file is written here, and the child holds the file open for
+            // writing until it execs, so running the script would fail with "text file busy"
+            // (ETXTBSY) on Linux.
+            let copied = std::process::Command::new("cp")
+                .arg(&draft)
+                .arg(&path)
+                .status()
+                .unwrap();
+            assert!(copied.success());
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
             path.into_os_string()
         }

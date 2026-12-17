@@ -97,12 +97,17 @@ static DROPPED: AtomicUsize = AtomicUsize::new(0);
 
 /// Installs the logger: stderr as before (`RUST_LOG`, `warn,pistachio=info` by default) and the
 /// file. Lines are held back until [`set_enabled`] says whether to keep the file. Call once,
-/// early.
-pub fn init() {
-    let stderr = env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("warn,pistachio=info"),
-    )
-    .build();
+/// early. `stderr_is_file`: stderr goes to the crash module's file rather than a terminal, so
+/// log lines skip it (unless `RUST_LOG` asks for them): the log file has them.
+pub fn init(stderr_is_file: bool) {
+    let default = if stderr_is_file {
+        "off"
+    } else {
+        "warn,pistachio=info"
+    };
+    let stderr =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default))
+            .build();
     let stderr_level = stderr.filter();
     let home = dirs::home_dir()
         .map(|home| home.to_string_lossy().into_owned())

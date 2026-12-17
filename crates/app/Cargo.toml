@@ -47,6 +47,8 @@ serde.workspace = true
 serde_json.workspace = true
 async-channel.workspace = true
 dirs.workspace = true
+# Function names in native crash reports (app/crash/last_run.rs).
+rustc-demangle = "0.1"
 base64 = "0.23"
 trash = "5"
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
