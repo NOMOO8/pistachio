@@ -1,9 +1,21 @@
-//! Crash reports. A panic leaves a report in `<app dir>/crashes/`; the next start offers to
-//! report it on GitHub, as an issue the user sees and posts themself (see
-//! `window::update_prompt`). Nothing is sent by the app.
+//! Crash reports, in `<app dir>/crashes/`; the next start offers to report the newest on
+//! GitHub, as an issue the user sees and posts themself (see `window::update_prompt`). Nothing
+//! is sent by the app.
 //!
-//! Only Rust panics are caught: a crash in native code (a graphics driver, a C library) ends
-//! the process without running the hook.
+//! Every way a run can end without quitting is caught:
+//!
+//! - a Rust panic: the hook below writes the report at once;
+//! - a crash in native code (a graphics driver, a C library) or an abort (out of memory, a stack
+//!   overflow): `platform::fatal` writes what it can from the signal or exception, and the next
+//!   start makes it a report ([`last_run`]), with the runtime's last words from stderr and, on
+//!   macOS, the system's own crash report;
+//! - a freeze the user force-quit: [`watchdog`] notes where the main thread was stuck;
+//! - a kill with no trace (force-quit, out of power): only the log says so.
+//!
+//! Every report ends with the log's last lines, when the log is kept.
+
+mod last_run;
+mod watchdog;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -20,21 +32,112 @@ const MAX_URL: usize = 8000;
 const MAX_MESSAGE: usize = 1000;
 /// A report that was shown and answered ends in this instead of `.txt`.
 const HANDLED: &str = ".handled.txt";
+/// The log lines a report ends with, at most.
+const LOG_LINES: usize = 40;
+/// A freeze's message starts with this.
+const HANG_PREFIX: &str = "Stopped responding for ";
 
 /// The folder reports are kept in.
 pub fn dir() -> Option<PathBuf> {
     pi_sessions::app_dir().map(|dir| dir.join("crashes"))
 }
 
-/// Writes a report for every panic from now on, then lets the panic go on as before (the
-/// message still reaches stderr). Call once, early.
-pub fn install_hook() {
+/// Catches every kind of crash from now on (see the module comment), and notes that this run
+/// has started. Call once, early. Returns whether stderr now goes to a file (it does unless
+/// it is a terminal).
+pub fn init() -> bool {
+    let Some(dir) = dir() else {
+        return false;
+    };
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        eprintln!("crash reports are off: {error}");
+        return false;
+    }
+    let pid = std::process::id();
+    install_hook(dir.clone());
+    platform::fatal::catch(&last_run::native_file(&dir, pid));
+    last_run::started(&dir);
+    crate::app::logfile::dir().is_some_and(|logs| {
+        std::fs::create_dir_all(&logs).is_ok()
+            && platform::fatal::stderr_to(&last_run::stderr_file(&logs, pid))
+    })
+}
+
+/// Reports the runs before this one that ended without quitting and without a panic (see
+/// [`last_run`]). Call once the log is set up, before it is written to.
+pub fn collect_last_run() {
+    if let Some(dir) = dir() {
+        last_run::collect(&dir, crate::app::logfile::dir().as_deref());
+    }
+}
+
+/// Starts noticing freezes (see [`watchdog`]).
+pub fn watch(cx: &mut gpui_kit::App) {
     let Some(dir) = dir() else {
         return;
     };
+    let pid = std::process::id();
+    let stderr = crate::app::logfile::dir().map(|logs| last_run::stderr_file(&logs, pid));
+    watchdog::start(cx, last_run::hang_file(&dir, pid), stderr);
+}
+
+/// The app quits as it should: this run leaves nothing to report.
+pub fn quit() {
+    if let Some(dir) = dir() {
+        last_run::quit(&dir, crate::app::logfile::dir().as_deref());
+    }
+}
+
+/// `PISTACHIO_CRASH_TEST` = `panic`, `segfault`, `abort`, `stack-overflow`, `out-of-memory`
+/// or `hang` crashes (or freezes) the app on purpose a few seconds after it opens, to try the
+/// reports. In every build: it only does what the person who set it asked for.
+pub fn crash_test(cx: &mut gpui_kit::App) {
+    let Ok(kind) = std::env::var("PISTACHIO_CRASH_TEST") else {
+        return;
+    };
+    log::warn!("PISTACHIO_CRASH_TEST={kind}: crashing on purpose in 3 s");
+    cx.spawn(async move |cx| {
+        cx.background_executor()
+            .timer(std::time::Duration::from_secs(3))
+            .await;
+        match kind.as_str() {
+            "segfault" => platform::fatal::crash_for_test(platform::fatal::TestCrash::Segfault),
+            "abort" => std::process::abort(),
+            "stack-overflow" => {
+                platform::fatal::crash_for_test(platform::fatal::TestCrash::StackOverflow);
+            }
+            "out-of-memory" => {
+                // black_box: an allocation nothing uses may be left out by the compiler.
+                let huge: Vec<u8> = std::hint::black_box(Vec::with_capacity(1 << 60));
+                log::error!("{} bytes were handed out after all", huge.capacity());
+            }
+            "hang" => std::thread::sleep(std::time::Duration::from_secs(600)),
+            "thread-panic" => {
+                let _ = std::thread::Builder::new()
+                    .name("crash-test".into())
+                    .spawn(|| panic!("a crash on purpose in a thread (PISTACHIO_CRASH_TEST)"));
+            }
+            _ => panic!("a crash on purpose (PISTACHIO_CRASH_TEST={kind})"),
+        }
+    })
+    .detach();
+}
+
+/// The log's last lines, from `logs`, when the log is kept.
+fn log_tail(logs: &Path) -> String {
+    let text = std::fs::read_to_string(logs.join("pistachio.log")).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(LOG_LINES)..].join("\n")
+}
+
+/// Writes a report for every panic from now on, then lets the panic go on as before (the
+/// message still reaches stderr).
+fn install_hook(dir: PathBuf) {
     let home = dirs::home_dir();
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        // In a release build the abort that follows must not write a second report.
+        platform::fatal::reported();
         let payload = info.payload();
         let message = payload
             .downcast_ref::<&str>()
@@ -59,6 +162,7 @@ pub fn install_hook() {
             location,
             message,
             backtrace,
+            log: String::new(),
             path: None,
         }
         .redacted(home.as_deref());
@@ -71,6 +175,7 @@ pub fn install_hook() {
             report.location,
             report.message.lines().next().unwrap_or_default(),
             saved
+                .as_ref()
                 .ok()
                 .and_then(|path| path
                     .file_name()
@@ -78,6 +183,18 @@ pub fn install_hook() {
                 .map_or_else(String::new, |name| format!(" (report: crashes/{name})")),
         );
         crate::app::logfile::flush(std::time::Duration::from_millis(500));
+        // The log's last lines, the crash's included.
+        if let Ok(path) = &saved
+            && let Some(logs) = crate::app::logfile::dir()
+        {
+            let tail = log_tail(&logs);
+            if !tail.is_empty()
+                && let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(path)
+            {
+                use std::io::Write as _;
+                let _ = write!(file, "\nLog:\n{tail}\n");
+            }
+        }
         previous(info);
     }));
 }
@@ -95,6 +212,8 @@ pub struct Report {
     pub location: String,
     pub message: String,
     pub backtrace: String,
+    /// The log's last lines before it (already free of the home folder and secrets).
+    pub log: String,
     /// The file it was read from.
     pub path: Option<PathBuf>,
 }
@@ -108,7 +227,12 @@ impl Report {
         if home.len() < 2 {
             return self;
         }
-        for text in [&mut self.location, &mut self.message, &mut self.backtrace] {
+        for text in [
+            &mut self.location,
+            &mut self.message,
+            &mut self.backtrace,
+            &mut self.log,
+        ] {
             *text = text.replace(&home, "~");
         }
         self
@@ -125,7 +249,7 @@ impl Report {
 
     /// The report as a person reads it (and as it is saved).
     pub fn to_text(&self) -> String {
-        format!(
+        let mut text = format!(
             "Pistachio crash report\nVersion: {}\nSystem: {}\nTime: {}\nThread: {}\n\
              Location: {}\n\nMessage:\n{}\n\nBacktrace:\n{}\n",
             self.version,
@@ -135,13 +259,52 @@ impl Report {
             self.location,
             self.message.trim_end(),
             self.backtrace.trim_end(),
-        )
+        );
+        if !self.log.trim().is_empty() {
+            let _ = write!(text, "\nLog:\n{}\n", self.log.trim_end());
+        }
+        text
+    }
+
+    /// The start of the report, as the card shows it: what went wrong, where, and the next few
+    /// frames out from there.
+    pub fn preview(&self) -> (String, Vec<String>) {
+        let headline = self.message.lines().next().unwrap_or_default().to_owned();
+        let frames = frames(&self.backtrace);
+        let mut lines: Vec<String> = Vec::new();
+        let first = if self.location.is_empty() {
+            frames.first().cloned()
+        } else {
+            Some(self.location.clone())
+        };
+        if let Some(first) = first {
+            lines.push(format!("in {}", shorten(&first, 90)));
+            let after = frames.iter().skip_while(|frame| **frame != first);
+            let rest: Vec<&String> = if frames.contains(&first) {
+                after.skip(1).collect()
+            } else {
+                frames.iter().collect()
+            };
+            for frame in rest.iter().take(3) {
+                lines.push(format!("   {}", shorten(frame, 87)));
+            }
+            if rest.len() > 3 {
+                lines.push("   …".into());
+            }
+        }
+        (headline, lines)
+    }
+
+    /// The app froze and was closed, rather than crashed.
+    pub fn hung(&self) -> bool {
+        self.message.starts_with(HANG_PREFIX)
     }
 
     /// Reads a report written by [`Self::save`].
     fn parse(text: &str, time: u64) -> Option<Self> {
         let (head, rest) = text.split_once("\n\nMessage:\n")?;
-        let (message, backtrace) = rest.split_once("\n\nBacktrace:\n")?;
+        let (message, rest) = rest.split_once("\n\nBacktrace:\n")?;
+        let (backtrace, log) = rest.split_once("\n\nLog:\n").unwrap_or((rest, ""));
         let field = |name: &str| {
             head.lines()
                 .find_map(|line| line.strip_prefix(name)?.strip_prefix(": "))
@@ -156,6 +319,7 @@ impl Report {
             location: field("Location"),
             message: message.to_owned(),
             backtrace: backtrace.trim_end().to_owned(),
+            log: log.trim_end().to_owned(),
             path: None,
         })
     }
@@ -168,13 +332,25 @@ impl Report {
     /// The address of a new GitHub issue with this report filled in, at most [`MAX_URL`]
     /// long: frames from the end of the backtrace are left out until it fits. `os` is the
     /// system's version and `installed` how Pistachio was installed, as far as they are known.
-    pub fn issue_url(&self, os: Option<&str>, installed: &str) -> String {
+    pub fn issue_url(&self, about: &SystemInfo) -> String {
         let frames = frames(&self.backtrace);
-        let title = encode(&format!("Crash: {}", self.summary()));
-        let url = |shown: usize| {
-            let body = encode(&self.issue_body(&frames, shown, os, installed));
-            format!("{NEW_ISSUE_URL}?title={title}&body={body}")
+        let kind = if self.hung() { "Freeze" } else { "Crash" };
+        let title = encode(&format!("{kind}: {}", self.summary()));
+        let log: Vec<&str> = self.log.lines().collect();
+        let issue = |shown: usize, lines: usize| {
+            let log = &log[log.len() - lines..];
+            let body = encode(&self.issue_body(&frames, shown, log, about));
+            format!("{NEW_ISSUE_URL}?title={title}&labels=bug&body={body}")
         };
+        // All the frames with as many log lines as fit; else frames only, as many as fit.
+        for lines in [log.len(), 20, 10, 5] {
+            let lines = lines.min(log.len());
+            let url = issue(frames.len(), lines);
+            if url.len() <= MAX_URL {
+                return url;
+            }
+        }
+        let url = |shown: usize| issue(shown, 0);
         // The most frames that fit: more frames never make it shorter.
         let (mut fits, mut too_many) = (0, frames.len() + 1);
         if url(frames.len()).len() <= MAX_URL {
@@ -196,20 +372,28 @@ impl Report {
         &self,
         frames: &[String],
         shown: usize,
-        os: Option<&str>,
-        installed: &str,
+        log: &[&str],
+        about: &SystemInfo,
     ) -> String {
-        let mut body = String::from(
-            "**What were you doing when it crashed?**\n\n\n\n**Crash report** (written by \
-             Pistachio; your home folder is shown as `~`)\n\n",
-        );
-        let system = match os {
-            Some(os) => format!("{} {os}", self.system),
-            None => self.system.clone(),
+        let what = if self.hung() {
+            "stopped responding"
+        } else {
+            "crashed"
         };
-        let _ = writeln!(body, "- Version: {}", self.version);
-        let _ = writeln!(body, "- System: {system}");
-        let _ = writeln!(body, "- Installed: {installed}");
+        let mut body = format!(
+            "Pistachio {} {what} on {}: {}\n\n**Crash report** (written by Pistachio, which \
+             filled in this issue; your home folder is shown as `~`)\n\n",
+            self.version,
+            about.os,
+            self.summary(),
+        );
+        let _ = writeln!(body, "- Pistachio: {} ({})", self.version, about.installed);
+        let _ = writeln!(body, "- System: {}", about.os);
+        let _ = writeln!(body, "- Computer: {}", about.computer());
+        if let Some(pi) = &about.pi {
+            let _ = writeln!(body, "- pi: {pi}");
+        }
+        let _ = writeln!(body, "- Crashed: {}", utc(self.time));
         let _ = writeln!(body, "- Thread: {}", self.thread);
         let _ = writeln!(body, "- Where: `{}`", self.location);
         let _ = write!(
@@ -222,6 +406,15 @@ impl Report {
                 body,
                 "\nBacktrace:\n```text\n{}\n```\n",
                 frames[..shown].join("\n")
+            );
+        }
+        if !log.is_empty() {
+            let _ = write!(
+                body,
+                "\n<details><summary>The log's last {} lines</summary>\n\n```text\n{}\n```\n\
+                 </details>\n",
+                log.len(),
+                log.join("\n")
             );
         }
         let left_out = frames.len() - shown;
@@ -239,6 +432,11 @@ impl Report {
                  `~/.pi/agent/pistachio/crashes/`."
             );
         }
+        let _ = write!(
+            body,
+            "\n**What were you doing when it {what}?** (optional: it helps, but the report is \
+             enough)\n\n"
+        );
         body
     }
 }
@@ -283,7 +481,7 @@ pub fn mark_handled(report: &Report) {
 }
 
 /// The report files in `dir`, oldest first (their names start with the time).
-fn reports(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn reports(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -313,7 +511,7 @@ fn prune(dir: &Path) {
 /// The frames of a backtrace that say where in Pistachio it happened: the panic machinery,
 /// the standard library and this hook are left out. One line each: the function, and its
 /// file and line when the build has them.
-fn frames(backtrace: &str) -> Vec<String> {
+pub(super) fn frames(backtrace: &str) -> Vec<String> {
     let mut frames: Vec<(String, Option<String>)> = Vec::new();
     for line in backtrace.lines() {
         let line = line.trim();
@@ -339,6 +537,12 @@ fn frames(backtrace: &str) -> Vec<String> {
                 .any(|machinery| symbol.contains(machinery))
         })
         .map_or(0, |at| at + 1);
+    // A crash in native code: the signal handler, then the system's trampoline into it (which
+    // a backtrace may name after whatever function is nearest), then where it happened.
+    let start = frames
+        .iter()
+        .rposition(|(symbol, _)| symbol.starts_with("platform::fatal::imp::handler"))
+        .map_or(start, |at| start.max(at + 2));
     frames
         .into_iter()
         .skip(start)
@@ -356,7 +560,7 @@ fn frames(backtrace: &str) -> Vec<String> {
 }
 
 /// `foo::bar::h0123456789abcdef` without its hash.
-fn without_hash(symbol: &str) -> &str {
+pub(super) fn without_hash(symbol: &str) -> &str {
     match symbol.rsplit_once("::h") {
         Some((name, hash)) if hash.len() == 16 && hash.chars().all(|c| c.is_ascii_hexdigit()) => {
             name
@@ -366,7 +570,7 @@ fn without_hash(symbol: &str) -> &str {
 }
 
 fn is_noise(symbol: &str) -> bool {
-    const NOISE: [&str; 12] = [
+    const NOISE: [&str; 19] = [
         "std::",
         "core::",
         "alloc::",
@@ -379,11 +583,27 @@ fn is_noise(symbol: &str) -> bool {
         "pistachio::app::crash::",
         "<unknown>",
         "__pthread",
+        "pthread_kill",
+        "platform::fatal::",
+        "_sigtramp",
+        "__sigtramp",
+        "__restore_rt",
+        "__GI_",
+        "?? (lib",
     ];
     NOISE.iter().any(|noise| symbol.starts_with(noise))
         || matches!(
             symbol,
-            "_start" | "start" | "main" | "__libc_start_main" | "start_thread" | "clone" | "clone3"
+            "_start"
+                | "start"
+                | "main"
+                | "__libc_start_main"
+                | "start_thread"
+                | "clone"
+                | "clone3"
+                | "abort"
+                | "raise"
+                | "gsignal"
         )
 }
 
@@ -433,6 +653,152 @@ pub(crate) fn civil_from_days(days: u64) -> (u64, u64, u64) {
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + u64::from(month <= 2);
     (year, month, day)
+}
+
+/// What a report says about the computer, beyond Pistachio's version.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SystemInfo {
+    /// Like `macOS 26.6.2 (25G83)` or `Ubuntu 24.04.1 LTS, Linux 6.8.0-49-generic`.
+    pub os: String,
+    /// Like `MacBookPro18,3`.
+    pub model: Option<String>,
+    /// Like `Apple M1 Pro`.
+    pub processor: Option<String>,
+    /// Bytes.
+    pub memory: Option<u64>,
+    /// How Pistachio was installed.
+    pub installed: String,
+    /// What `pi --version` says.
+    pub pi: Option<String>,
+}
+
+impl SystemInfo {
+    /// Reads it all but pi's version (the caller asks pi). Runs small system tools: call it
+    /// off the main thread.
+    pub fn read(pi: Option<String>) -> Self {
+        Self {
+            os: os_name(),
+            model: model(),
+            processor: processor(),
+            memory: memory(),
+            installed: installed(),
+            pi,
+        }
+    }
+
+    /// The model, processor, architecture and memory, in one line.
+    pub fn computer(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        parts.extend(self.model.clone());
+        parts.push(match &self.processor {
+            Some(processor) => format!("{processor} ({})", std::env::consts::ARCH),
+            None => std::env::consts::ARCH.to_owned(),
+        });
+        if let Some(bytes) = self.memory {
+            #[allow(clippy::cast_precision_loss)]
+            let gigabytes = bytes as f64 / f64::from(1u32 << 30);
+            parts.push(format!("{gigabytes:.0} GB memory"));
+        }
+        parts.join(", ")
+    }
+}
+
+/// The output of a short command, trimmed, if it ran and said something.
+fn output(program: &str, args: &[&str]) -> Option<String> {
+    let output = platform::command(program).args(args).output().ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (output.status.success() && !text.is_empty()).then_some(text)
+}
+
+/// The system's name, version and build.
+fn os_name() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        let version = os_version().unwrap_or_default();
+        match output("sw_vers", &["-buildVersion"]) {
+            Some(build) => format!("macOS {version} ({build})"),
+            None => format!("macOS {version}"),
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let name = os_version().unwrap_or_else(|| "Linux".into());
+        match std::fs::read_to_string("/proc/sys/kernel/osrelease") {
+            Ok(kernel) => format!("{name}, Linux {}", kernel.trim()),
+            Err(_) => name,
+        }
+    }
+    #[cfg(windows)]
+    {
+        output("cmd", &["/c", "ver"]).unwrap_or_else(|| "Windows".into())
+    }
+}
+
+fn model() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        output("sysctl", &["-n", "hw.model"])
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let read = |name: &str| {
+            std::fs::read_to_string(format!("/sys/devices/virtual/dmi/id/{name}"))
+                .ok()
+                .map(|text| text.trim().to_owned())
+                .filter(|text| !text.is_empty() && !text.contains("To be filled"))
+        };
+        match (read("sys_vendor"), read("product_name")) {
+            (Some(vendor), Some(product)) => Some(format!("{vendor} {product}")),
+            (vendor, product) => product.or(vendor),
+        }
+    }
+    #[cfg(windows)]
+    {
+        None
+    }
+}
+
+fn processor() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        output("sysctl", &["-n", "machdep.cpu.brand_string"])
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let info = std::fs::read_to_string("/proc/cpuinfo").ok()?;
+        info.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            (key.trim() == "model name").then(|| value.trim().to_owned())
+        })
+    }
+    #[cfg(windows)]
+    {
+        platform::windows::processor_name()
+    }
+}
+
+fn memory() -> Option<u64> {
+    #[cfg(target_os = "macos")]
+    {
+        output("sysctl", &["-n", "hw.memsize"])?.parse().ok()
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let kilobytes: u64 = info
+            .lines()
+            .find_map(|line| line.strip_prefix("MemTotal:"))?
+            .trim()
+            .trim_end_matches("kB")
+            .trim()
+            .parse()
+            .ok()?;
+        Some(kilobytes * 1024)
+    }
+    #[cfg(windows)]
+    {
+        platform::windows::total_memory()
+    }
 }
 
 /// The system's version, for a report: `sw_vers` on macOS, `/etc/os-release` on Linux.
@@ -511,6 +877,7 @@ mod tests {
             location: "/Users/me/pistachio/crates/app/src/chat/session.rs:812:13".into(),
             message: "index out of bounds in /Users/me/notes.md".into(),
             backtrace: BACKTRACE.into(),
+            log: String::new(),
             path: None,
         }
     }
@@ -587,22 +954,45 @@ mod tests {
     }
 
     #[test]
+    fn a_native_crash_starts_after_the_signal_handler() {
+        let backtrace = "   0: <std::backtrace::Backtrace>::create
+   1: platform::fatal::append_backtrace
+   2: platform::fatal::imp::handler
+   3: __os_semaphore_wait
+   4: pistachio::chat::render
+   5: main";
+        assert_eq!(frames(backtrace), ["pistachio::chat::render"]);
+    }
+
+    #[test]
     fn the_issue_is_filled_in() {
         let url = sample()
             .redacted(Some(Path::new("/Users/me")))
-            .issue_url(Some("26.1"), "Homebrew");
+            .issue_url(&SystemInfo {
+                os: "macOS 26.1 (25B78)".into(),
+                model: Some("MacBookPro18,3".into()),
+                processor: Some("Apple M1 Pro".into()),
+                memory: Some(32 << 30),
+                installed: "Homebrew".into(),
+                pi: Some("0.70.2".into()),
+            });
         let query = url.strip_prefix(NEW_ISSUE_URL).unwrap();
         let (title, body) = query
             .strip_prefix("?title=")
             .unwrap()
-            .split_once("&body=")
+            .split_once("&labels=bug&body=")
             .unwrap();
         assert_eq!(decode(title), "Crash: index out of bounds in ~/notes.md");
         let body = decode(body);
         for expected in [
-            "- Version: 0.6.5",
-            "- System: macos (aarch64) 26.1",
-            "- Installed: Homebrew",
+            "Pistachio 0.6.5 crashed on macOS 26.1 (25B78): index out of bounds",
+            "**What were you doing when it crashed?** (optional",
+            "- Pistachio: 0.6.5 (Homebrew)",
+            "- System: macOS 26.1 (25B78)",
+            "- pi: 0.70.2",
+            "- Computer: MacBookPro18,3, Apple M1 Pro (",
+            "32 GB memory",
+            "- Crashed: ",
             "- Where: `~/pistachio/crates/app/src/chat/session.rs:812:13`",
             "PiSession::submit",
         ] {
@@ -627,7 +1017,7 @@ mod tests {
             path: Some(PathBuf::from("/tmp/000001796000-42.txt")),
             ..sample()
         };
-        let url = long.issue_url(None, "binary");
+        let url = long.issue_url(&SystemInfo::default());
         assert!(url.len() <= MAX_URL, "{}", url.len());
         let body = decode(url.split_once("&body=").unwrap().1);
         assert!(body.contains("frame_number_0 "), "the first frames stay");

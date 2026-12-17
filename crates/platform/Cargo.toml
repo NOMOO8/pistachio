@@ -1,6 +1,6 @@
 [package]
 name = "platform"
-description = "The operating system: child processes without console windows, and Windows' hardware APIs"
+description = "The operating system: child processes without console windows, crashes in native code, and Windows' hardware APIs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,10 +8,17 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# Signal handlers for crash reports (fatal.rs).
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 # The version GPUI's Windows backend uses, so it is compiled once.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_Threading",
     "Win32_Graphics_Dxgi",
     "Win32_Storage_FileSystem",
     "Win32_System_Registry",

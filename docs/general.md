@@ -473,16 +473,22 @@ arrived, the speed and the time left. The × beside the bar cancels it (an app u
 ## Crash reports
 
 If Pistachio crashes, it keeps a report in `~/.pi/agent/pistachio/crashes/`, and the next time it
-opens a card says so:
+opens a card says so, with the start of the report: what went wrong and where.
 
-- **Report…** opens a new issue on GitHub in your browser, with the report filled in. You see
-  it first and decide whether to post it.
-- **Show report** shows the whole report, and **Copy** copies it.
-- **Dismiss** closes the card. Either way, a report is offered only once.
+- **Report on GitHub** opens a new issue in your browser with everything filled in: what
+  happened, your system, computer and pi version, where in the code, and the log's last lines.
+  You only press Submit (and may add what you were doing).
+- **Show the full report** shows all of it.
+- **Not now** closes the card. Either way, a report is offered only once.
+
+Every kind of crash is caught: an error in Pistachio's own code, a crash in native code (a graphics
+driver, say), running out of memory or stack, and a freeze you ended with Force Quit (the report
+then says where Pistachio was stuck). A run that was simply killed, or a computer that lost
+power, leaves only a line in the log.
 
 Nothing is sent by the app. The report holds the version, the system, where the crash happened,
-its message and the steps that led there, with your home folder written as `~`; nothing from your
-conversations is in it. Crashes in native code (a graphics driver, say) can't be caught this way.
+its message and the steps that led there, and the log's last lines when the log is kept, with your
+home folder written as `~`; nothing from your conversations is in it.
 
 ## Log file
 

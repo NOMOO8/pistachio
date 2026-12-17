@@ -6,6 +6,16 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Every crash is caught, and reporting one is a click.** Before, only errors in Pistachio's own
+  code left a crash report. Now so do crashes in native code (a graphics driver, a library),
+  running out of memory or stack, and a freeze you ended with Force Quit, which says where
+  Pistachio was stuck. The card after a crash shows the start of the report, and **Report on
+  GitHub** opens an issue with everything filled in: what happened, your system and its build,
+  your computer, pi's version, where in the code, and the log's last lines. You only press
+  Submit.
+
 ## [0.8.4] - 2026-12-15
 
 ### Changed

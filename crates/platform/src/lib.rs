@@ -6,10 +6,13 @@
 //!   screen while it runs. Everywhere else it does nothing.
 //! - [`windows`]: what Windows itself says about the computer (memory, processor, graphics,
 //!   free disk), read without starting another program.
+//! - [`fatal`]: crashes that end the process without a panic (a crash in native code, an
+//!   abort), written to a file for the next start to report.
 
 use std::ffi::OsStr;
 use std::process::Command;
 
+pub mod fatal;
 #[cfg(windows)]
 pub mod windows;
 

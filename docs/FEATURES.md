@@ -820,13 +820,30 @@ Nothing watches the network: it is asked when downloads are shown and when one i
 this card and the update card list the changes by section (New, Changed, Fixed, Security, each
 with its own symbol), each change as its title and what it does, with a link to the release notes.
 
-**Crash reports.** When the app panics, it writes a report to `~/.pi/agent/pistachio/crashes/`
-(the version, system, thread, where it panicked, the message and a backtrace, with the home folder
-shown as `~`; the last 10 are kept). The next start shows a card: **Show report** and **Copy**,
-**Dismiss**, or **Report…**, which opens a new GitHub issue in the browser with the report filled
-in (the backtrace cut to fit the address, plus the system's version and how Pistachio was
-installed), for you to post or not. Nothing is sent by the app. A report is offered once. Only Rust
-panics are caught: a crash in native code (a graphics driver, a C library) skips the report.
+**Crash reports.** Every way a run can end without quitting is caught, and the next start turns it
+into a report in `~/.pi/agent/pistachio/crashes/` (the last 10 are kept):
+
+- a Rust panic: the panic hook writes the report at once;
+- a crash in native code or an abort (macOS and Linux: SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP,
+  SIGABRT; Windows: an unhandled exception): a handler writes the signal, address, thread and
+  stack, async-signal-safe first and a Rust backtrace after (an alarm ends a stuck one); Rust's own
+  handler still runs, so a stack overflow is named as one;
+- what the runtime said last: stderr goes to `logs/stderr-<pid>.log` when it isn't a terminal, so
+  "memory allocation of … failed" and "has overflowed its stack" are in the report;
+- on macOS, the system's own crash report of that process (`~/Library/Logs/DiagnosticReports`),
+  also for a crash no handler saw;
+- a freeze: a watchdog notices when the main thread stops answering for 5 s (logged) and 10 s
+  (where it is stuck, from `sample` on macOS); a freeze that was force-quit is reported;
+- a run that ended with none of these (killed, out of power): a line in the log.
+
+Each report has the version, system, thread, where it happened, the message, a backtrace and the
+log's last 40 lines, with the home folder shown as `~`. The next start shows a card with the start
+of the report; **Show the full report**, **Not now**, or **Report on GitHub**, which opens a new
+GitHub issue with all of it filled in (a summary line, the system and its build, the computer's
+model, processor and memory, how Pistachio was installed, pi's version, the backtrace and the log,
+cut to fit the address), for you to submit. Nothing is sent by the app. A report is offered once.
+`PISTACHIO_CRASH_TEST` (`panic`, `segfault`, `abort`, `stack-overflow`, `out-of-memory`, `hang`,
+`thread-panic`) crashes the app on purpose 3 s after it opens, to try this.
 
 **Errors in chats.** A failed reply or an error notice says what went wrong in a few words ("The
 server refused the request (400)", "Can't reach the server"), then the server's message, in
@@ -845,7 +862,9 @@ through a bounded queue (lines beyond it are dropped and counted, never waited f
 flushed whenever the queue runs empty and before a crash ends the app. Repeated lines are written
 once with a count. Past 2 MB the file becomes `pistachio.1.log`. **Help → Show Log File** and
 Settings → General → Log file show it; **Keep a log file** (on by default) turns it off and deletes
-both files. Nothing is sent by the app. stderr still gets the same lines as before (`RUST_LOG`).
+both files. Nothing is sent by the app. In a terminal, stderr still gets the same lines as before
+(`RUST_LOG`); otherwise stderr goes to a file for crash reports and gets log lines only when
+`RUST_LOG` asks.
 
 ## Keyboard shortcuts
 

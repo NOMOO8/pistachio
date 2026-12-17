@@ -52,14 +52,18 @@ fn main() {
     if let Some(code) = remote::askpass::run_client_if_requested() {
         std::process::exit(code);
     }
-    // A panic in the app leaves a report that the next start offers to send (helper modes
-    // above have hooks of their own).
-    app::crash::install_hook();
+    // A crash of any kind (a panic, a crash in native code, an abort, a freeze that was
+    // force-quit) leaves a report that the next start offers to send (helper modes above have
+    // hooks of their own). stderr goes to a file unless it is a terminal.
+    let stderr_is_file = app::crash::init();
     // After the helper modes above: those runs are child processes of the app and must not
     // touch its PISTACHIO_PERF file.
     app::perf::init();
     // stderr as before, and the log file (held back until the setting below is read).
-    app::logfile::init();
+    app::logfile::init(stderr_is_file);
+    // Runs before this one that crashed in native code or froze become reports, with the log's
+    // last lines from before this run writes any.
+    app::crash::collect_last_run();
     // Settings saved before the rename from PI-gui move to the new folder, once.
     if let Some(agent) = pi_sessions::agent_dir()
         && let Err(error) = pi_sessions::migrate_legacy_app_dir(&agent)
@@ -127,10 +131,13 @@ fn main() {
         cx.set_global(settings);
         // A clean quit says so: a log that ends without it ended in a crash or a kill.
         cx.on_app_quit(|_| async {
+            app::crash::quit();
             log::info!("Pistachio quit");
             app::logfile::flush(std::time::Duration::from_millis(300));
         })
         .detach();
+        app::crash::watch(cx);
+        app::crash::crash_test(cx);
         app::theme::init(cx);
         ui::syntax::init();
         stt::init(cx);

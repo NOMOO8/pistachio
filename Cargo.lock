@@ -8505,6 +8505,7 @@ dependencies = [
  "python-tool",
  "relay",
  "remote",
+ "rustc-demangle",
  "sandbox",
  "searxng",
  "serde",
@@ -8553,6 +8554,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "platform"
 version = "0.8.4"
 dependencies = [
+ "libc",
  "windows 0.62.2",
 ]
 
