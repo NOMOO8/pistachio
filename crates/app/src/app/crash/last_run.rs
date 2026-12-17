@@ -202,9 +202,13 @@ fn evidence(
         let backtrace = hang
             .split_once("\nMain thread:\n")
             .map_or_default(|(_, frames)| frames.trim_end().to_owned());
-        let location = super::frames(&backtrace)
-            .into_iter()
-            .next()
+        // Where in Pistachio: the system's own frames (a wait, a sleep) are innermost.
+        let frames = super::frames(&backtrace);
+        let location = frames
+            .iter()
+            .find(|frame| !frame.contains(" (in "))
+            .or(frames.first())
+            .cloned()
             .unwrap_or_default();
         Report {
             thread: "main".into(),

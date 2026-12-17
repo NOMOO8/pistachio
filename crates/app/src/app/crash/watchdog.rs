@@ -193,7 +193,8 @@ fn main_thread_from_sample(text: &str) -> String {
             .map_or((frame, ""), |(name, module)| {
                 (name, module.trim_end_matches(')'))
             });
-        let name = super::without_hash(name);
+        let name = format!("{:#}", rustc_demangle::demangle(name));
+        let name = super::without_hash(&name);
         path.push(if module.is_empty() || module == "pistachio" {
             name.to_owned()
         } else {
