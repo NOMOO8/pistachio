@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::catalog::{Catalog, Engine, Format, Install, MoeCache};
-use crate::install::{engine_binary, engine_dir, model_dir, model_installed};
+use crate::install::{model_dir, model_installed, runnable_engine};
 use crate::setups::Setup;
 
 /// The engine whose parsers are looked up for each model ([`rapid_mlx_parsers`]).
@@ -94,7 +94,8 @@ impl Server {
         let build = model
             .build(&setup.build)
             .ok_or("its build is no longer in the catalog")?;
-        let binary = engine_binary(root, engine).ok_or("its engine is not installed")?;
+        let (engine_dir, binary) =
+            runnable_engine(root, engine).ok_or("its engine is not installed")?;
         if !model_installed(root, model, build) {
             return Err("its model is not downloaded".into());
         }
@@ -125,7 +126,7 @@ impl Server {
         };
         let parsers = if engine.id == RAPID_MLX {
             let python = python_env::python_in(&binary);
-            rapid_mlx_parsers(&python, &engine_dir(root, engine).join("site"), &build.repo)
+            rapid_mlx_parsers(&python, &engine_dir.join("site"), &build.repo)
         } else {
             Vec::new()
         };
@@ -140,9 +141,11 @@ impl Server {
         let cache = setup
             .moe_cache()
             .filter(|_| !engine.moe_cache_args.is_empty());
-        match Self::spawn(root, engine, setup, &args(cache), path) {
+        match Self::spawn(root, engine, &engine_dir, setup, &args(cache), path) {
             // The cache of experts is new in llama.cpp: without it the model still runs.
-            Err(_) if cache.is_some() => Self::spawn(root, engine, setup, &args(None), path),
+            Err(_) if cache.is_some() => {
+                Self::spawn(root, engine, &engine_dir, setup, &args(None), path)
+            }
             started => started,
         }
     }
@@ -150,6 +153,7 @@ impl Server {
     fn spawn(
         root: &Path,
         engine: &Engine,
+        engine_dir: &Path,
         setup: &Setup,
         args: &[String],
         path: Option<&OsStr>,
@@ -158,7 +162,7 @@ impl Server {
         let mut command = platform::command(program);
         command
             .args(rest)
-            .current_dir(engine_dir(root, engine))
+            .current_dir(engine_dir)
             .env("HF_HUB_OFFLINE", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -168,7 +172,7 @@ impl Server {
         }
         if let Install::Python { .. } = engine.install {
             command
-                .env("PYTHONPATH", engine_dir(root, engine).join("site"))
+                .env("PYTHONPATH", engine_dir.join("site"))
                 .env("PYTHONNOUSERSITE", "1");
         }
         #[cfg(unix)]
@@ -377,6 +381,7 @@ pub fn answers(port: u16, health: &str) -> bool {
 #[cfg(unix)]
 mod tests {
     use super::*;
+    use crate::install::engine_dir;
 
     /// Starts a stand-in engine from `root` in its own process group, with its pid file.
     fn engine(root: &Path, port: u16, app: u32) -> Child {

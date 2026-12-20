@@ -6,6 +6,33 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-20
+
+### Added
+
+- **New models in the suggestions.** Muse Glimmer 1.5 30B is now **Most capable** on 24 GB graphics
+  cards and Macs with 24 GB or more, and Mistral 5 Nano (NemoChonk 95B-A7B) on computers with about
+  96 GB or more. Both always think, so their lowest thinking level is **lowest**, not off. Smaller
+  computers get Nanbeige4.3-3B, some with MiniCPM5-15B-A2.5B as **Fast**.
+
+### Changed
+
+- **Newer engines for local models.** llama.cpp b13548, Rapid-MLX 1.2.2 and Splash 1.9.0, which run
+  the new models. llama.cpp no longer makes a build for Intel Macs, so those keep the last one that
+  has it (b13171). The newer engine is downloaded with the next model you
+  install.
+
+### Fixed
+
+- **Installed models keep running after an update.** When an update of Pistachio came with a newer
+  engine, the models you had installed stopped with "its engine is not installed". They now run on
+  the engine you have until the newer one is downloaded, on this computer and on other devices.
+  Deleting a model also deletes older versions of its engine.
+- **Models on Splash start.** On Macs with an M3 or later and macOS 26.4, models suggested with the
+  Splash engine downloaded but never started: Pistachio ran the wrong program from its download and
+  left out the draft model Splash needs. Both are fixed, and Splash now also runs Qwen4 and Muse
+  Glimmer 1.5. If you have one installed, delete it and install it again.
+
 ## [0.8.5] - 2026-12-17
 
 ### Changed
@@ -1533,7 +1560,8 @@ chats, skills and model management. Changes since the last private build:
 - A corrupt `hosts.json` is kept as a backup.
 - A remembered terminal height can no longer squeeze out the chat.
 
-[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.5...HEAD
+[Unreleased]: https://github.com/seba2390/pistachio/compare/v0.8.6...HEAD
+[0.8.6]: https://github.com/seba2390/pistachio/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/seba2390/pistachio/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/seba2390/pistachio/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/seba2390/pistachio/compare/v0.8.2...v0.8.3

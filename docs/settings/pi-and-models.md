@@ -113,14 +113,17 @@ Locally hosted model
   pages. Each comes with a
   default engine that installs without any steps (llama.cpp, with CUDA on NVIDIA graphics and
   Vulkan on AMD's, also for ARM Linux and Windows on ARM; Rapid-MLX on Macs, Splash on newer
-  Macs, BigMoeOnEdge for models larger than the memory) and, where one is clearly faster, a
+  Macs (an M3 or later with macOS 26.4; its download includes the draft model that makes it fast),
+  BigMoeOnEdge for models larger than the memory) and, where one is clearly faster, a
   specialized engine that is built on this computer (ik_llama.cpp, TurboFieldfare). The **Download and
   run** button says how much it is; pressing it shows exactly what is downloaded (the engine and
   the model's files, linked to their pages, with their sizes and licenses) and asks first. While
   it downloads, the card shows the step and the percent, a progress bar, how much has arrived,
   the speed and the time left; the × beside the bar stops it at once. Without an internet connection the button says **No internet** and
   nothing is downloaded. Everything is pinned to a version and checked against its SHA-256, and
-  kept in `~/.pi/agent/pistachio/local-models`. Once it runs, the model is connected like any
+  kept in `~/.pi/agent/pistachio/local-models`. When an update of Pistachio comes with a newer
+  engine, the models you have keep running on the one they have; the newer one is downloaded with
+  the next model you install. Once it runs, the model is connected like any
   other server, under its name (Ternary Bonsai 2.5 27B, not `ternary-bonsai-2-27b`), set up so that the thinking levels of the message box reach it, and with the
   parsers its engine needs for that model's thinking and tool calls. It runs for this computer
   only, is started when a chat sends to it (the message box says so while it loads), and stops

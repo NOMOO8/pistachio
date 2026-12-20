@@ -103,20 +103,20 @@ use pi, Pistachio finds it and uses your setup.
   - Debian, Ubuntu:
 
     ```bash
-    curl -fLO https://github.com/seba2390/pistachio/releases/download/v0.8.5/pistachio_0.8.5-1_$(dpkg --print-architecture).deb && sudo apt install ./pistachio_0.8.5-1_$(dpkg --print-architecture).deb
+    curl -fLO https://github.com/seba2390/pistachio/releases/download/v0.8.6/pistachio_0.8.6-1_$(dpkg --print-architecture).deb && sudo apt install ./pistachio_0.8.6-1_$(dpkg --print-architecture).deb
     ```
 
   - Fedora and other RPM-based systems:
 
     ```bash
-    sudo dnf install https://github.com/seba2390/pistachio/releases/download/v0.8.5/pistachio-0.8.5-1.$(uname -m).rpm
+    sudo dnf install https://github.com/seba2390/pistachio/releases/download/v0.8.6/pistachio-0.8.6-1.$(uname -m).rpm
     ```
 
   - Any other distribution (installs for your user only, no root, and adds "Pistachio" to your
     app launcher):
 
     ```bash
-    curl -fL https://github.com/seba2390/pistachio/releases/download/v0.8.5/pistachio-v0.8.5-linux-$(uname -m).tar.gz | tar xz && pistachio-v0.8.5-linux-$(uname -m)/install.sh
+    curl -fL https://github.com/seba2390/pistachio/releases/download/v0.8.6/pistachio-v0.8.6-linux-$(uname -m).tar.gz | tar xz && pistachio-v0.8.6-linux-$(uname -m)/install.sh
     ```
 
   Or download the files yourself from [Releases](https://github.com/seba2390/pistachio/releases).

@@ -495,9 +495,17 @@ mod tests {
                 assert_eq!(build.files.iter().map(|f| f.size).sum::<u64>(), build.size);
                 for file in &build.files {
                     assert!(hex64(&file.sha256), "{}/{}", model.id, file.name);
+                    // A draft model comes from a repository, and so a commit, of its own.
+                    let pinned = if file.name.starts_with("draft/") {
+                        let (_, rest) = file.url.split_once("/resolve/").unwrap();
+                        rest.split_once('/').unwrap().0
+                    } else {
+                        revision
+                    };
                     assert!(
                         file.url.starts_with("https://huggingface.co/")
-                            && file.url.contains(&format!("/resolve/{revision}/")),
+                            && pinned.len() == 40
+                            && file.url.contains(&format!("/resolve/{pinned}/")),
                         "{}",
                         file.url
                     );
@@ -515,7 +523,9 @@ mod tests {
                 for arg in &build.launch_args {
                     if let Some(name) = arg.strip_prefix("{model_dir}/") {
                         assert!(
-                            build.files.iter().any(|file| file.name == name),
+                            build.files.iter().any(|file| {
+                                file.name == name || file.name.starts_with(&format!("{name}/"))
+                            }),
                             "{}/{} names {name}",
                             model.id,
                             build.id
@@ -548,6 +558,35 @@ mod tests {
             MoeCache { mib: 2048 }.fill("{moe_cache_mib}/{fit_target_mib}"),
             "2048/3072"
         );
+    }
+
+    /// Splash refuses to start without its draft model and never downloads it. Its release's
+    /// `splash` file has no `serve`: the Python launcher beside it does.
+    #[test]
+    fn splash_builds_bring_their_draft() {
+        let catalog = catalog();
+        let splash = catalog.engine("splash").unwrap();
+        assert!(matches!(&splash.install, Install::Archive { binary, .. } if binary == "python3"));
+        let mut families = Vec::new();
+        for model in &catalog.models {
+            for build in &model.builds {
+                if !build.engines.contains(&splash.id) {
+                    continue;
+                }
+                families.push(&model.id);
+                assert_eq!(build.engines, ["splash"], "{}/{}", model.id, build.id);
+                assert_eq!(build.launch_args, ["--draft-model", "{model_dir}/draft"]);
+                for name in ["draft/config.json", "draft/model.safetensors"] {
+                    assert!(build.files.iter().any(|file| file.name == name));
+                }
+                if let Some(file) = build.model_file() {
+                    assert!(!file.name.starts_with("draft/"));
+                }
+            }
+        }
+        for family in &splash.families {
+            assert!(families.contains(&family), "{family} has no Splash build");
+        }
     }
 
     #[test]

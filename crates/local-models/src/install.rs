@@ -98,9 +98,43 @@ pub fn build_folder(build: &Build) -> String {
     format!("{}-{revision}", build.id)
 }
 
-/// The installed engine's program, if it is installed.
+/// The installed engine's program, if the catalog's version of it is installed.
 pub fn engine_binary(root: &Path, engine: &Engine) -> Option<PathBuf> {
-    let dir = engine_dir(root, engine);
+    binary_in(&engine_dir(root, engine))
+}
+
+/// The folder and program `engine` runs from: the catalog's version, or until that is
+/// downloaded (with the next model that needs it), the newest one that is here. So an update of
+/// Pistachio with a newer engine doesn't stop the models set up before it.
+pub fn runnable_engine(root: &Path, engine: &Engine) -> Option<(PathBuf, PathBuf)> {
+    std::iter::once(engine_dir(root, engine))
+        .chain(other_versions(root, engine))
+        .find_map(|dir| binary_in(&dir).map(|binary| (dir, binary)))
+}
+
+/// The folders of `engine`'s other versions, the last installed first.
+fn other_versions(root: &Path, engine: &Engine) -> Vec<PathBuf> {
+    let (current, prefix) = (engine_folder(engine), format!("{}-", engine.id));
+    let mut found: Vec<_> = fs::read_dir(root.join("engines"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with(&prefix) && !name.ends_with(".partial") && *name != current
+        })
+        .map(|entry| {
+            let path = entry.path();
+            let installed = fs::metadata(path.join(MARKER)).and_then(|meta| meta.modified());
+            (installed.ok(), path)
+        })
+        .collect();
+    found.sort_by(|a, b| b.cmp(a));
+    found.into_iter().map(|(_, path)| path).collect()
+}
+
+fn binary_in(dir: &Path) -> Option<PathBuf> {
     let marker: Marker = serde_json::from_str(&fs::read_to_string(dir.join(MARKER)).ok()?).ok()?;
     let binary = dir.join(marker.binary);
     binary.exists().then_some(binary)
@@ -416,6 +450,9 @@ pub fn uninstall(
     let shares_engine = others.iter().any(|other| other.engine == setup.engine);
     if !shares_engine && let Some(engine) = catalog.engine(&setup.engine) {
         python_env::remove(&engine_dir(root, engine))?;
+        for dir in other_versions(root, engine) {
+            python_env::remove(&dir)?;
+        }
     }
     Ok(())
 }
@@ -610,6 +647,48 @@ mod tests {
         move_files(&dir.path().join("extra-0"), &bin).unwrap();
         assert!(bin.join("libcudart.so.12").is_file());
         assert!(bin.join("cublas64_12.dll").is_file());
+    }
+
+    /// After an update of Pistachio with a newer engine, the one that is here still runs, and is
+    /// deleted with the rest.
+    #[test]
+    fn an_older_engine_runs_until_the_new_one_is_here() {
+        let catalog = crate::catalog();
+        let engine = catalog.engine("llama-cpp").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert!(runnable_engine(root, engine).is_none());
+        let add = |folder: &str| {
+            let dir = root.join("engines").join(folder);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("llama-server"), "").unwrap();
+            let marker = r#"{"version":"x","binary":"llama-server"}"#;
+            fs::write(dir.join(MARKER), marker).unwrap();
+            dir
+        };
+        add("ik-llama-cpp-1");
+        add("llama-cpp-b3.partial");
+        assert!(runnable_engine(root, engine).is_none());
+        let old = add("llama-cpp-b1");
+        assert_eq!(runnable_engine(root, engine).unwrap().0, old);
+        assert!(
+            engine_binary(root, engine).is_none(),
+            "a new setup downloads it"
+        );
+        let new = add(&engine_folder(engine));
+        assert_eq!(runnable_engine(root, engine).unwrap().0, new);
+
+        let setup = Setup {
+            model: "gone".into(),
+            build: "gone".into(),
+            engine: engine.id.clone(),
+            port: 1,
+            context: 1,
+            moe_cache_mib: None,
+        };
+        uninstall(root, catalog, &setup, &[]).unwrap();
+        assert!(!old.exists() && !new.exists());
+        assert!(root.join("engines/ik-llama-cpp-1").exists());
     }
 
     fn tar_gz(entries: &[(&str, Option<&str>, &[u8])]) -> Vec<u8> {
