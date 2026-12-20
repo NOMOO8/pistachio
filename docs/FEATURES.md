@@ -355,7 +355,9 @@ Everything Pistachio does, in detail. For installation see the [README](../READM
   where faster, a specialized engine built on the computer. Download asks first and lists exactly
   what is downloaded, then shows its progress (speed and time left), and the × beside the bar
   cancels it; everything is pinned and checked, runs for this computer only, starts when a
-  chat sends to it and stops when the app quits. **Another device** lists your devices (saved
+  chat sends to it and stops when the app quits. An update of Pistachio with a newer engine leaves
+  installed models on the engine they have, until the next model brings the newer one; Splash (an
+  M3 or later with macOS 26.4) downloads each model with its draft model. **Another device** lists your devices (saved
   SSH hosts, and where servers in `models.json` run); a device that is a saved SSH host has
   **Deploy new model** at the bottom of its page, which scans that device over SSH, suggests
   models for its hardware (ready-made engines only: llama.cpp, BigMoeOnEdge, Splash) and

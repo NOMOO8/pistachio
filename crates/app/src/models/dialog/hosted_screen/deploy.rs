@@ -425,7 +425,13 @@ impl ModelsDialog {
             "No, text only"
         }
         .to_owned();
-        let levels = local_models::thinking::levels(choice.model, choice.engine);
+        let mut levels = local_models::thinking::levels(choice.model, choice.engine);
+        if local_models::thinking::off_thinks(choice.model)
+            && let Some(off) = levels.iter_mut().find(|level| **level == "off")
+        {
+            // As the thinking picker calls it.
+            *off = "lowest";
+        }
         let thinking = match choice.model.reasoning {
             Some(true) if levels.is_empty() => format!("Not with {}", choice.engine.name),
             Some(true) if levels == ["off", "high"] => "Yes · on or off".to_owned(),

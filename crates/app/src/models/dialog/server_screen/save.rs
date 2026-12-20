@@ -147,6 +147,8 @@ impl ModelsDialog {
                         file.set_model_field(&id, &model.id, key, value)
                             .map_err(|error| error.to_string())?;
                     }
+                    let off_thinks = thinking.is_some_and(|t| t.off_thinks);
+                    notes.push((id.clone(), model.id.clone(), off_thinks));
                 } else if let Some(check) = row.thinking.as_ref().filter(|_| model.reasoning) {
                     // What the check found its server takes.
                     if let Some(compat) = check.setup.compat.as_object() {

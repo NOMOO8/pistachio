@@ -21,11 +21,21 @@ pub struct PiThinking {
     pub compat: Value,
     /// `thinkingLevelMap`: the value sent for each level, `null` where there is none.
     pub level_map: Value,
+    /// Whether the model still thinks with thinking off ([`off_thinks`]).
+    pub off_thinks: bool,
 }
 
 /// Whether `model` thinks when `engine` runs it: it must, and the engine must pass pi's switch on.
 pub fn thinks(model: &Model, engine: &Engine) -> bool {
     model.reasoning == Some(true) && engine.template_kwargs
+}
+
+/// Whether `model` has no way to stop thinking: its "off" asks for an effort.
+pub fn off_thinks(model: &Model) -> bool {
+    model
+        .thinking_levels
+        .get("off")
+        .is_some_and(|value| !matches!(value.as_str(), "off" | "none"))
 }
 
 /// The levels pi offers for `model` run by `engine`, lowest first; empty when it does not think.
@@ -82,6 +92,7 @@ pub fn pi_thinking(model: &Model, engine: &Engine) -> Option<PiThinking> {
     Some(PiThinking {
         compat: json!({"thinkingFormat": "chat-template", "chatTemplateKwargs": kwargs}),
         level_map: Value::Object(map),
+        off_thinks: off_thinks(model),
     })
 }
 
@@ -137,6 +148,8 @@ mod tests {
             json!({"$var": "thinking.effort"})
         );
         assert_eq!(inkling.level_map["off"], "none");
+        assert!(!pi.off_thinks && !inkling.off_thinks);
+        assert!(!off_thinks(model("qwen4-35b-a3b")));
         assert_eq!(inkling.level_map["xhigh"], "xhigh");
     }
 
@@ -152,6 +165,7 @@ mod tests {
                 json!({"$var": "thinking.effort"})
             );
             assert_eq!(pi.level_map["off"], "low", "{id}");
+            assert!(pi.off_thinks, "{id}");
         }
         let nemo = model("nemochonk-nano-95b-a7b");
         assert_eq!(levels(nemo, llama), ["off", "low", "high", "xhigh"]);

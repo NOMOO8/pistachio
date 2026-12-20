@@ -10,8 +10,8 @@ All notable changes to Pistachio are listed here. The format follows
 
 - **New models in the suggestions.** Muse Glimmer 1.5 30B is now **Most capable** on 24 GB graphics
   cards and Macs with 24 GB or more, and Mistral 5 Nano (NemoChonk 95B-A7B) on computers with about
-  96 GB or more. Smaller computers get Nanbeige4.3-3B, some with MiniCPM5-15B-A2.5B as
-  **Fast**.
+  96 GB or more. Both always think, so their lowest thinking level is **lowest**, not off. Smaller
+  computers get Nanbeige4.3-3B, some with MiniCPM5-15B-A2.5B as **Fast**.
 
 ### Changed
 
