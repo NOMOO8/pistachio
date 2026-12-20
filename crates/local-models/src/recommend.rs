@@ -736,13 +736,33 @@ mod tests {
         assert_eq!(suggestions.len(), 4);
         let tiers: Vec<_> = suggestions.iter().map(|s| s.tier).collect();
         assert_eq!(tiers, Tier::ALL);
-        // On a Mac, the default for MLX builds is not llama.cpp.
-        assert!(
-            suggestions
-                .iter()
-                .filter_map(|s| s.default.as_ref())
-                .any(|c| c.engine.id != "llama-cpp")
-        );
+        // On a Mac, the default for a model with an equally precise MLX build is not llama.cpp.
+        let all = choices(&mac(3, AppleTier::Pro, 18, (26, 0)), catalog());
+        let qwen: Vec<_> = all
+            .iter()
+            .filter(|c| c.model.id == "qwen3.5-4b" && c.serves(Tier::Balanced, 0.))
+            .collect();
+        assert_eq!(pick(&qwen, Effort::Easy).unwrap().engine.id, "rapid-mlx");
+    }
+
+    /// Its trained 4-bit weights where they fit (a 24 GB card, a 36 GB Mac), a 3-bit build on a
+    /// 24 GB Mac.
+    #[test]
+    fn muse_glimmer_leads_where_it_fits() {
+        let build = |hardware: &Hardware| {
+            let suggestions = suggest(hardware, catalog());
+            check(&suggestions);
+            let best = suggestions.last().unwrap();
+            assert_eq!(best.tier, Tier::Capable);
+            assert_eq!(best.model.id, "muse-glimmer-1.5-30b");
+            best.default.as_ref().unwrap().build.id.clone()
+        };
+        assert_eq!(build(&pc(Some(rtx_4090()), 64)), "gguf-ud-q4_k_xl");
+        let mac = |gb, macos| mac(4, AppleTier::Pro, gb, macos);
+        assert_eq!(build(&mac(36, (26, 0))), "gguf-ud-q4_k_xl");
+        // With its draft model where Splash runs (macOS 26.4) and both fit.
+        assert_eq!(build(&mac(36, (26, 4))), "gguf-ud-q4_k_xl-splash");
+        assert_eq!(build(&mac(24, (26, 4))), "gguf-ud-iq3_m");
     }
 
     #[test]
@@ -833,7 +853,10 @@ mod tests {
     fn typical_computers() {
         print(&mac(2, AppleTier::Base, 8, (15, 0)));
         print(&mac(4, AppleTier::Base, 16, (26, 4)));
+        print(&mac(3, AppleTier::Pro, 18, (26, 0)));
+        print(&mac(4, AppleTier::Pro, 24, (26, 4)));
         print(&mac(4, AppleTier::Pro, 36, (26, 4)));
+        print(&pc(Some(rtx_4090()), 64));
         print(&pc(
             Some(Gpu {
                 name: "NVIDIA GeForce RTX 4060 Laptop GPU".into(),
@@ -847,6 +870,16 @@ mod tests {
         print(&pc(None, 16));
         print(&mac(4, AppleTier::Max, 128, (26, 4)));
         print(&spark());
+    }
+
+    fn rtx_4090() -> Gpu {
+        Gpu {
+            name: "NVIDIA GeForce RTX 4090".into(),
+            vendor: Vendor::Nvidia,
+            vram: 24 << 30,
+            unified: false,
+            driver: Some(580),
+        }
     }
 
     /// DGX Spark: NVIDIA graphics sharing 128 GB with an ARM processor.
@@ -1050,7 +1083,7 @@ mod tests {
             .iter()
             .find(|s| s.model.id == "qwen4-35b-a3b")
             .expect("Qwen4 on a 128 GB Mac");
-        assert_eq!(qwen4.default.as_ref().unwrap().build.id, "gguf-ud-q4_k_m");
+        assert_eq!(qwen4.default.as_ref().unwrap().build.quant, "UD-Q4_K_M");
     }
 
     /// With the n-gram table on the disk, ISTA's smallest GSQ-RCO build fits a 24 GB Mac.

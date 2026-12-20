@@ -113,7 +113,8 @@ Locally hosted model
   pages. Each comes with a
   default engine that installs without any steps (llama.cpp, with CUDA on NVIDIA graphics and
   Vulkan on AMD's, also for ARM Linux and Windows on ARM; Rapid-MLX on Macs, Splash on newer
-  Macs, BigMoeOnEdge for models larger than the memory) and, where one is clearly faster, a
+  Macs (an M3 or later with macOS 26.4; its download includes the draft model that makes it fast),
+  BigMoeOnEdge for models larger than the memory) and, where one is clearly faster, a
   specialized engine that is built on this computer (ik_llama.cpp, TurboFieldfare). The **Download and
   run** button says how much it is; pressing it shows exactly what is downloaded (the engine and
   the model's files, linked to their pages, with their sizes and licenses) and asks first. While

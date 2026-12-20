@@ -598,7 +598,8 @@ pub fn remove_script(catalog: &Catalog, setup: &Setup, others: &[Setup]) -> Resu
     }
     let shares_engine = others.iter().any(|other| other.engine == setup.engine);
     if !shares_engine && let Some(engine) = catalog.engine(&setup.engine) {
-        let _ = writeln!(delete, "rm -rf {}", quote(&engine_path(engine)));
+        // All its versions: an older one may be left from before an update.
+        let _ = writeln!(delete, "rm -rf engines/{}-*", safe_name(&engine.id)?);
     }
     Ok(format!(
         r#"{PREAMBLE}P={port}; F="run/$P.pid"
@@ -728,6 +729,11 @@ pub fn run_script(catalog: &Catalog, setup: &Setup) -> Result<String, String> {
     };
     Ok(format!(
         r#"{PREAMBLE}E={e}; M={m}; P={port}
+# Until the catalog's version is downloaded, the last one installed runs.
+if [ ! -f "$E/.installed" ]; then
+  old=$(ls -t engines/{id}-*/.installed 2>/dev/null | grep -v '\.partial/' | head -n 1)
+  [ -n "$old" ] && E=${{old%/.installed}}
+fi
 [ -f "$E/.installed" ] || {{ echo "error its engine is not installed"; exit 1; }}
 [ -f "$M/.installed" ] || {{ echo "error its model is not downloaded"; exit 1; }}
 BIN="$R/$E/$(sed -n 's/.*"binary":"\([^"]*\)".*/\1/p' "$E/.installed")"
@@ -750,6 +756,7 @@ while :; do
 done
 "#,
         e = quote(&engine_path(engine)),
+        id = safe_name(&engine.id)?,
         m = quote(&model_path(model, build)),
         port = setup.port,
         health = quote(&engine.health),
@@ -1190,11 +1197,10 @@ loading 39281
             moe_cache_mib: None,
         };
         let model = model_path(choice.model, choice.build);
-        let engine = engine_path(choice.engine);
         let alone = remove_script(catalog, &setup, &[]).unwrap();
         assert!(alone.contains("P=39280; F=\"run/$P.pid\""));
         assert!(alone.contains(&format!("rm -rf {model};")));
-        assert!(alone.contains(&format!("rm -rf {engine}\n")));
+        assert!(alone.contains(&format!("rm -rf engines/{}-*\n", choice.engine.id)));
         assert!(alone.contains("[]\nPISTACHIO_SETUPS"));
         // Another model on the same engine keeps the engine.
         let other = Setup {
@@ -1205,9 +1211,64 @@ loading 39281
         };
         let shared = remove_script(catalog, &setup, std::slice::from_ref(&other)).unwrap();
         assert!(shared.contains(&format!("rm -rf {model};")));
-        assert!(!shared.contains(&format!("rm -rf {engine}")));
+        assert!(!shared.contains("rm -rf engines/"));
         assert!(shared.contains("\"port\": 39281"));
         assert!(shared.trim_end().ends_with("echo done"));
+    }
+
+    /// After an update of Pistachio with a newer engine, a device's older one still runs, and is
+    /// deleted with the rest.
+    #[cfg(unix)]
+    #[test]
+    fn an_older_engine_runs_until_the_new_one_is_there() {
+        let catalog = catalog();
+        let model = catalog.model("qwen4-35b-a3b").unwrap();
+        let build = model.build("gguf-gsq-iq2_s").unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let setup = Setup {
+            model: model.id.clone(),
+            build: build.id.clone(),
+            engine: "llama-cpp".into(),
+            port: port.local_addr().unwrap().port(),
+            context: 4096,
+            moe_cache_mib: None,
+        };
+        drop(port);
+        let home = tempfile::tempdir().unwrap();
+        let run = |script: &str| {
+            let out = std::process::Command::new("/bin/sh")
+                .args(["-c", script])
+                .env("HOME", home.path())
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        let script = run_script(catalog, &setup).unwrap();
+        assert!(run(&script).contains("error its engine is not installed"));
+
+        let root = home.path().join(ROOT);
+        let write = |path: &str, text: &str| {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(&format!("{}/.installed", model_path(model, build)), "x");
+        let old = "engines/llama-cpp-b1";
+        write(
+            &format!("{old}/.installed"),
+            r#"{"version":"b1","binary":"engine.sh"}"#,
+        );
+        write(&format!("{old}/health"), "ok");
+        write(
+            &format!("{old}/engine.sh"),
+            "#!/bin/sh\nwhile [ \"$1\" != --port ]; do shift; done\nexec python3 -m http.server \"$2\" --bind 127.0.0.1\n",
+        );
+        crate::install::make_executable(&root.join(old).join("engine.sh")).unwrap();
+        let out = run(&script);
+        let removed = run(&remove_script(catalog, &setup, &[]).unwrap());
+        assert!(out.trim_end().ends_with("ready"), "{out}");
+        assert!(removed.trim_end().ends_with("done"), "{removed}");
+        assert!(!root.join(old).exists());
     }
 
     #[test]

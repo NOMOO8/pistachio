@@ -140,6 +140,23 @@ mod tests {
         assert_eq!(inkling.level_map["xhigh"], "xhigh");
     }
 
+    /// Muse Glimmer and `NemoChonk` always think, at their highest or default effort unless told
+    /// otherwise: off asks for the least.
+    #[test]
+    fn off_is_the_least_effort_of_a_model_that_always_thinks() {
+        let llama = engine("llama-cpp");
+        for id in ["muse-glimmer-1.5-30b", "nemochonk-nano-95b-a7b"] {
+            let pi = pi_thinking(model(id), llama).unwrap();
+            assert_eq!(
+                pi.compat["chatTemplateKwargs"]["reasoning_effort"],
+                json!({"$var": "thinking.effort"})
+            );
+            assert_eq!(pi.level_map["off"], "low", "{id}");
+        }
+        let nemo = model("nemochonk-nano-95b-a7b");
+        assert_eq!(levels(nemo, llama), ["off", "low", "high", "xhigh"]);
+    }
+
     #[test]
     fn no_thinking_where_the_engine_cannot_pass_it_on() {
         let gemma = model("gemma-4-26b-a4b");
