@@ -17,6 +17,12 @@ All notable changes to Pistachio are listed here. The format follows
   replaced by Drive's copy. Now such an edit is kept, and the next sync sends it or keeps both copies.
 - **On Windows, shared files stay in the project's folder.** A file in Drive whose name held `\` or
   a drive letter (`..\..\x`, `C:\x`) could be written outside it. Such names are now skipped.
+- **Updates on Linux are downloaded to a private folder.** They went to a fixed folder in `/tmp`,
+  which another user of the computer could make first, and so change the download after its
+  checksum was checked, before it was installed (as root, for a `.deb` or `.rpm`). Each update now
+  gets a new folder only you can open.
+- **Google sign-in can't be ended by another page.** An answer that wasn't from Google's sign-in
+  (its `state` didn't match) ended the sign-in with an error; now it is ignored.
 
 ## [0.8.6] - 2026-12-20
 

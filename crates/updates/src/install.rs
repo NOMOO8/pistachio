@@ -169,7 +169,7 @@ pub fn install(
         Install::Deb => {
             let arch = output("dpkg", &["--print-architecture"])?;
             let name = format!("pistachio_{version}-1_{arch}.deb");
-            let package = download_to_temp(release, &name, progress)?;
+            let (_dir, package) = download_to_temp(release, &name, progress)?;
             progress(Step::Installing("Waiting for your password…"));
             let path = package.to_string_lossy();
             root(&["apt-get", "install", "-y", "--allow-downgrades", &path]).map_err(|error| {
@@ -186,7 +186,7 @@ pub fn install(
         Install::Rpm => {
             let arch = output("uname", &["-m"])?;
             let name = format!("pistachio-{version}-1.{arch}.rpm");
-            let package = download_to_temp(release, &name, progress)?;
+            let (_dir, package) = download_to_temp(release, &name, progress)?;
             progress(Step::Installing("Waiting for your password…"));
             let path = package.to_string_lossy();
             let installed = if on_path("dnf") {
@@ -506,9 +506,9 @@ fn install_linux_binary(
     };
     let folder = format!("pistachio-v{version}-linux-{arch}");
     let name = format!("{folder}.tar.gz");
-    let archive = download_to_temp(release, &name, progress)?;
+    let (dir, archive) = download_to_temp(release, &name, progress)?;
     progress(Step::Installing("Installing…"));
-    let dir = archive.parent().ok_or("no download folder")?;
+    let dir = dir.path();
     let mut untar = Command::new("tar");
     untar.arg("-xzf").arg(&archive).arg("-C").arg(dir);
     run(untar, Duration::from_secs(300)).map_err(|error| format!("Unpacking: {error}"))?;
@@ -587,9 +587,9 @@ fn install_windows(
     let version = release.version.as_str();
     let folder = format!("pistachio-v{version}-windows-x86_64");
     let name = format!("{folder}.zip");
-    let archive = download_to_temp(release, &name, progress)?;
+    let (dir, archive) = download_to_temp(release, &name, progress)?;
     progress(Step::Installing("Installing…"));
-    let dir = archive.parent().ok_or("no download folder")?;
+    let dir = dir.path();
     // tar.exe has come with Windows since 10 (1803) and reads zip files.
     let mut untar = ::platform::command("tar");
     untar.arg("-xf").arg(&archive).arg("-C").arg(dir);
@@ -622,23 +622,39 @@ fn install_windows(
 
 // ---- shared ----------------------------------------------------------------------------
 
+/// Where updates before 0.8.7 were downloaded, for [`clean_up`].
 fn temp_dir() -> PathBuf {
     std::env::temp_dir().join("pistachio-update")
 }
 
-/// Downloads the asset `name` into a fresh temporary folder and returns its path.
+/// A new folder for a download, with a name no one can guess, that only this user can open,
+/// deleted when it is dropped. Not a fixed name: on Linux the temporary folder is everyone's,
+/// and another user who made that folder first could change the download after its checksum
+/// is checked, before it is installed (as root, for a `.deb` or `.rpm`).
+fn download_dir() -> Result<tempfile::TempDir, String> {
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("pistachio-update-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    builder
+        .tempdir()
+        .map_err(|error| format!("Creating a folder for the download: {error}"))
+}
+
+/// Downloads the asset `name` into a fresh private folder ([`download_dir`]): the folder, to
+/// keep until the download is installed, and the file's path.
 fn download_to_temp(
     release: &Release,
     name: &str,
     progress: &(dyn Fn(Step) + Sync),
-) -> Result<PathBuf, String> {
-    let dir = temp_dir().join(&release.version);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir)
-        .map_err(|error| format!("Creating {}: {error}", dir.display()))?;
-    let path = dir.join(name);
+) -> Result<(tempfile::TempDir, PathBuf), String> {
+    let dir = download_dir()?;
+    let path = dir.path().join(name);
     download(release, name, &path, progress)?;
-    Ok(path)
+    Ok((dir, path))
 }
 
 /// Downloads the asset `name` of `release` to `path` and checks it against the size and
@@ -829,6 +845,22 @@ fn read_in_background(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn downloads_go_to_a_new_folder_only_this_user_can_open() {
+        let (a, b) = (download_dir().unwrap(), download_dir().unwrap());
+        assert_ne!(a.path(), b.path());
+        assert_ne!(a.path(), temp_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::metadata(a.path()).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
+        let path = a.path().to_owned();
+        drop(a);
+        assert!(!path.exists());
+    }
+
     use super::*;
 
     fn release(assets: Vec<Asset>) -> Release {
