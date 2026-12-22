@@ -215,13 +215,7 @@ fn scan_into(
         }
         let meta = entry.metadata()?;
         let size = meta.len();
-        let modified_ms = meta
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |since| {
-                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-            });
+        let modified_ms = modified_ms(&meta);
         let md5 = match synced.get(&path) {
             Some(last) if last.size == size && last.modified_ms == modified_ms => last.md5.clone(),
             _ => md5_of(&entry.path())?,
@@ -236,6 +230,16 @@ fn scan_into(
         );
     }
     Ok(())
+}
+
+/// A file's last change, in milliseconds since 1970 (0 when the system doesn't say).
+pub fn modified_ms(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 /// The file's MD5, lowercase hex.

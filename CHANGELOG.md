@@ -6,6 +6,18 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The sandbox no longer trusts a `.git` file that a command could have written.** A command
+  could change the project's `.git` file to point at another folder, such as the home folder, and
+  the next command could then change files there. Only a real git worktree's folders are opened
+  now.
+- **Shared projects no longer lose an edit made while they sync.** An edit made while a file was
+  uploading was taken as already synced, and an edit made during a long sync could be deleted or
+  replaced by Drive's copy. Now such an edit is kept, and the next sync sends it or keeps both copies.
+- **On Windows, shared files stay in the project's folder.** A file in Drive whose name held `\` or
+  a drive letter (`..\..\x`, `C:\x`) could be written outside it. Such names are now skipped.
+
 ## [0.8.6] - 2026-12-20
 
 ### Added

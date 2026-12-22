@@ -96,7 +96,8 @@ impl Policy {
             resolve(&std::path::absolute(project).unwrap_or_else(|_| project.to_path_buf()));
         let mut writable = vec![project.clone()];
         writable.extend(cx.temp.iter().map(|dir| resolve(dir)));
-        writable.extend(git_dirs(&project));
+        let git = git_dirs(&project, &writable);
+        writable.extend(git);
         let mut readable = Vec::new();
         // A subfolder of a repository: git reads the rest of it (unless that is the home folder,
         // kept in git by some).
@@ -214,7 +215,7 @@ impl Policy {
 
 /// The git folders a project's commits write to when they are not inside it: the repository's
 /// `.git` when the project is a subfolder, and a worktree's own and common folders.
-fn git_dirs(project: &Path) -> Vec<PathBuf> {
+fn git_dirs(project: &Path, writable: &[PathBuf]) -> Vec<PathBuf> {
     let Some((top, dot_git)) = project
         .ancestors()
         .map(|dir| (dir, dir.join(".git")))
@@ -226,7 +227,9 @@ fn git_dirs(project: &Path) -> Vec<PathBuf> {
         return vec![resolve(&dot_git)];
     }
     // A worktree: `.git` is a file saying `gitdir: <its folder>`, which names the common
-    // folder in `commondir`.
+    // folder in `commondir`. Commands may have written that file (it is in the project), so its
+    // folder counts only when they could not have made it: outside what they may already write,
+    // laid out as git's own (`<common>/worktrees/<name>`), naming this `.git` back.
     let Some(git_dir) = std::fs::read_to_string(&dot_git).ok().and_then(|text| {
         let line = text
             .lines()
@@ -238,11 +241,27 @@ fn git_dirs(project: &Path) -> Vec<PathBuf> {
     }) else {
         return Vec::new();
     };
-    let mut dirs = vec![git_dir.clone()];
-    if let Ok(common) = std::fs::read_to_string(git_dir.join("commondir")) {
-        dirs.push(resolve(&git_dir.join(common.trim())));
+    if writable.iter().any(|root| git_dir.starts_with(root)) {
+        return Vec::new();
     }
-    dirs
+    let named_in = |file: &str| {
+        std::fs::read_to_string(git_dir.join(file))
+            .ok()
+            .map(|text| resolve(&git_dir.join(text.trim())))
+    };
+    let Some(common) = git_dir
+        .parent()
+        .filter(|parent| parent.file_name().is_some_and(|name| name == "worktrees"))
+        .and_then(Path::parent)
+    else {
+        return Vec::new();
+    };
+    if named_in("gitdir") != Some(resolve(&dot_git))
+        || named_in("commondir").as_deref() != Some(common)
+    {
+        return Vec::new();
+    }
+    vec![git_dir.clone(), common.to_path_buf()]
 }
 
 fn dedup(paths: &mut Vec<PathBuf>) {
@@ -442,10 +461,59 @@ mod tests {
         )
         .expect("write");
         std::fs::write(repo.join(".git/worktrees/feature/commondir"), "../..\n").expect("write");
+        std::fs::write(
+            repo.join(".git/worktrees/feature/gitdir"),
+            format!("{}\n", worktree.join(".git").display()),
+        )
+        .expect("write");
         let policy =
             Policy::for_project(&Settings::default(), &worktree, &context(&home)).expect("policy");
         assert!(policy.may_write(&repo.join(".git/worktrees/feature/index")));
         assert!(policy.may_write(&repo.join(".git/objects/ab/cdef")));
         assert!(!policy.may_write(&repo.join("README.md")));
+    }
+
+    #[test]
+    fn a_git_file_written_by_a_command_opens_nothing_outside_the_project() {
+        // The project, and so its `.git` file, is writable: what that file names may only be
+        // trusted when the folder there names this project back, as git's worktrees do.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let home = resolve(dir.path());
+        let project = home.join("code/app");
+        std::fs::create_dir_all(&project).expect("mkdir");
+        let cx = context(&home);
+        let writes_home = |gitdir: &str| {
+            std::fs::write(project.join(".git"), format!("gitdir: {gitdir}\n")).expect("write");
+            let policy = Policy::for_project(&Settings::default(), &project, &cx).expect("policy");
+            policy.may_write(&home.join(".zshrc"))
+                || policy.may_write(&home.join("Library/LaunchAgents/x.plist"))
+        };
+        assert!(!writes_home(&home.display().to_string()));
+        assert!(!writes_home("../.."));
+
+        // A made-up worktree folder in a writable place, whose `commondir` names the home
+        // folder.
+        let fake = project.join("fake/worktrees/app");
+        std::fs::create_dir_all(&fake).expect("mkdir");
+        std::fs::write(
+            fake.join("gitdir"),
+            format!("{}\n", project.join(".git").display()),
+        )
+        .expect("write");
+        std::fs::write(fake.join("commondir"), format!("{}\n", home.display())).expect("write");
+        assert!(!writes_home(&fake.display().to_string()));
+
+        // Nor does a `.git` file in a subfolder of a repository.
+        let repo = home.join("repo");
+        std::fs::create_dir_all(repo.join(".git")).expect("mkdir");
+        std::fs::create_dir_all(repo.join("web")).expect("mkdir");
+        std::fs::write(
+            repo.join("web/.git"),
+            format!("gitdir: {}\n", home.display()),
+        )
+        .expect("write");
+        let policy =
+            Policy::for_project(&Settings::default(), &repo.join("web"), &cx).expect("policy");
+        assert!(!policy.may_write(&home.join(".zshrc")));
     }
 }
