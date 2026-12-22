@@ -531,6 +531,10 @@ fn unpack_archive(archive: &Path, into: &Path) -> std::io::Result<()> {
     }
     let reader = std::io::Read::take(GzDecoder::new(fs::File::open(archive)?), MAX_UNPACKED);
     let mut tar = tar::Archive::new(reader);
+    // Links are made last: until then none is there for a file to be written through (`x` → `.`
+    // then `x/y` → `..` would put `x/y/z` outside).
+    #[cfg(unix)]
+    let mut links: Vec<(PathBuf, PathBuf)> = Vec::new();
     for entry in tar.entries()? {
         let mut entry = entry?;
         let path = entry.path()?.into_owned();
@@ -554,11 +558,30 @@ fn unpack_archive(archive: &Path, into: &Path) -> std::io::Result<()> {
             // archives for Windows have none.
             #[cfg(unix)]
             if let Some(link) = entry.link_name()? {
-                let resolved = target.parent().unwrap_or(into).join(&link);
-                if !link.is_absolute() && normalize(&resolved).starts_with(normalize(into)) {
-                    let _ = fs::remove_file(&target);
-                    std::os::unix::fs::symlink(&link, &target)?;
-                }
+                links.push((target, link.into_owned()));
+            }
+        }
+    }
+    #[cfg(unix)]
+    {
+        let root = fs::canonicalize(into)?;
+        for (target, link) in links {
+            // Where the link's folder really is, through the links made before it.
+            let Some(folder) = target
+                .parent()
+                .and_then(|parent| fs::canonicalize(parent).ok())
+            else {
+                continue;
+            };
+            let resolved = folder.join(&link);
+            if folder.starts_with(&root)
+                && !link.is_absolute()
+                && normalize(&resolved).starts_with(&root)
+                && let Some(name) = target.file_name()
+            {
+                let at = folder.join(name);
+                let _ = fs::remove_file(&at);
+                std::os::unix::fs::symlink(&link, &at)?;
             }
         }
     }
@@ -782,6 +805,27 @@ mod tests {
             Path::new("libllama.0.dylib")
         );
         assert!(!into.join("llama-b1/evil").exists());
+    }
+
+    /// Links that each stay inside, but lead out together (`x` is the folder, so `x/y` → `..`
+    /// is its parent).
+    #[cfg(unix)]
+    #[test]
+    fn links_one_after_another_lead_nowhere_outside() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("llama.tar.gz");
+        fs::write(
+            &archive,
+            tar_gz(&[
+                ("x", Some("."), b""),
+                ("x/y", Some(".."), b""),
+                ("x/y/escaped", None, b"evil"),
+            ]),
+        )
+        .unwrap();
+        let into = dir.path().join("out");
+        let _ = unpack_archive(&archive, &into);
+        assert!(!dir.path().join("escaped").exists());
     }
 
     #[test]

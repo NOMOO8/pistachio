@@ -23,6 +23,10 @@ All notable changes to Pistachio are listed here. The format follows
   gets a new folder only you can open.
 - **Google sign-in can't be ended by another page.** An answer that wasn't from Google's sign-in
   (its `state` didn't match) ended the sign-in with an error; now it is ignored.
+- **A model engine's archive can't write outside its folder through links.** Each link was
+  checked alone, so two links together (`x` → `.`, then `x/y` → `..`) could lead out. Links are
+  now made after every file is in place. The archives are pinned by checksum, so this hardens
+  rather than closes a hole.
 
 ## [0.8.6] - 2026-12-20
 
