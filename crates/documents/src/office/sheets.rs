@@ -2,7 +2,7 @@
 
 use std::io::Cursor;
 
-use calamine::{Data, Ods, Range, Reader, Xls, XlsError, Xlsb, Xlsx};
+use calamine::{Cell, Data, DataRef, Ods, Range, Reader, Xls, XlsError, Xlsb, Xlsx};
 
 use super::markdown::Markdown;
 use crate::Kind;
@@ -13,17 +13,63 @@ const MAX_CELLS: usize = 2_000_000;
 pub fn read(kind: Kind, bytes: Vec<u8>) -> Result<String, String> {
     let file = Cursor::new(bytes);
     match kind {
-        Kind::Xlsx => sheets(Xlsx::new(file).map_err(|_| damaged())?),
-        Kind::Xlsb => sheets(Xlsb::new(file).map_err(|_| damaged())?),
-        Kind::Ods => sheets(Ods::new(file).map_err(|error| match error {
+        Kind::Xlsx => {
+            let mut book = Xlsx::new(file).map_err(|_| damaged())?;
+            sheets(book.sheet_names(), |name, most| {
+                let mut cells = book.worksheet_cells_reader(name).ok()?;
+                gather(|| cells.next_cell().map_err(drop), most)
+            })
+        }
+        Kind::Xlsb => {
+            let mut book = Xlsb::new(file).map_err(|_| damaged())?;
+            sheets(book.sheet_names(), |name, most| {
+                let mut cells = book.worksheet_cells_reader(name).ok()?;
+                gather(|| cells.next_cell().map_err(drop), most)
+            })
+        }
+        Kind::Ods => whole(Ods::new(file).map_err(|error| match error {
             calamine::OdsError::Password => protected(),
             _ => damaged(),
         })?),
-        _ => sheets(Xls::new(file).map_err(|error| match error {
+        _ => whole(Xls::new(file).map_err(|error| match error {
             XlsError::Password => protected(),
             _ => damaged(),
         })?),
     }
+}
+
+/// The sheets of a `book` that has them in memory already.
+fn whole<R: Reader<Cursor<Vec<u8>>>>(mut book: R) -> Result<String, String> {
+    sheets(book.sheet_names(), |name, _| {
+        Some((book.worksheet_range(name).ok()?, 0))
+    })
+}
+
+/// The cells `next` gives as a table of at most `most` cells, and how many rows that leaves out.
+/// Two cells can be the corners of a table of billions: the size is known before it is made.
+fn gather<'a>(
+    mut next: impl FnMut() -> Result<Option<Cell<DataRef<'a>>>, ()>,
+    most: usize,
+) -> Option<(Range<Data>, usize)> {
+    let mut cells = Vec::new();
+    while let Some(cell) = next().ok()? {
+        if *cell.get_value() != DataRef::Empty {
+            cells.push(Cell::new(
+                cell.get_position(),
+                Data::from(cell.get_value().clone()),
+            ));
+        }
+    }
+    let rows = || cells.iter().map(|cell| cell.get_position().0);
+    let columns = || cells.iter().map(|cell| cell.get_position().1);
+    let (Some(top), Some(bottom)) = (rows().min(), rows().max()) else {
+        return Some((Range::empty(), 0));
+    };
+    let width = columns().max()? - columns().min()? + 1;
+    let height = (bottom - top) as usize + 1;
+    let fit = (most / width as usize).min(height);
+    cells.retain(|cell| ((cell.get_position().0 - top) as usize) < fit);
+    Some((Range::from_sparse(cells), height - fit))
 }
 
 fn damaged() -> String {
@@ -34,21 +80,24 @@ fn protected() -> String {
     "it is protected with a password".into()
 }
 
-fn sheets<R: Reader<Cursor<Vec<u8>>>>(mut book: R) -> Result<String, String> {
-    let names = book.sheet_names();
+/// The sheets `names`, as `cells` reads one: at most so many cells, and the rows left out.
+fn sheets(
+    names: Vec<String>,
+    mut cells: impl FnMut(&str, usize) -> Option<(Range<Data>, usize)>,
+) -> Result<String, String> {
     let mut out = Markdown::default();
     let mut left = MAX_CELLS;
     let mut written = false;
     for name in names {
         // Charts are sheets without cells.
-        let Ok(range) = book.worksheet_range(&name) else {
+        let Some((range, missing)) = cells(&name, left) else {
             continue;
         };
-        if range.is_empty() {
+        if range.is_empty() && missing == 0 {
             continue;
         }
         out.heading(2, &name);
-        sheet(&range, &mut left, &mut out);
+        sheet(&range, missing, &mut left, &mut out);
         written = true;
     }
     if written {
@@ -58,7 +107,7 @@ fn sheets<R: Reader<Cursor<Vec<u8>>>>(mut book: R) -> Result<String, String> {
     }
 }
 
-fn sheet(range: &Range<Data>, left: &mut usize, out: &mut Markdown) {
+fn sheet(range: &Range<Data>, missing: usize, left: &mut usize, out: &mut Markdown) {
     let mut rows = Vec::new();
     let mut read = 0;
     for row in range.rows() {
@@ -79,7 +128,7 @@ fn sheet(range: &Range<Data>, left: &mut usize, out: &mut Markdown) {
     } else {
         out.table(&rows);
     }
-    let missing = range.height() - read;
+    let missing = missing + range.height() - read;
     if missing > 0 {
         out.paragraph(&format!("({missing} more rows are left out.)"));
     }
@@ -190,6 +239,21 @@ mod tests {
         assert_eq!(
             read(Kind::Xlsx, book(column)).unwrap(),
             "## Båd\n\n- 1\n- 2.5\n"
+        );
+    }
+
+    #[test]
+    fn two_cells_far_apart_are_no_table_of_billions() {
+        let rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>\
+            <row r=\"1048576\"><c r=\"XFD1048576\"><v>2</v></c></row>";
+        let text = read(Kind::Xlsx, book(rows)).unwrap();
+        assert!(text.contains("- 1\n"), "{text}");
+        assert!(text.contains("more rows are left out"), "{text}");
+        // One row beyond the limit is not a reason to leave out the rest.
+        let long = "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"9\"><c r=\"A9\"><v>2</v></c></row>";
+        assert_eq!(
+            read(Kind::Xlsx, book(long)).unwrap(),
+            "## Båd\n\n- 1\n- 2\n"
         );
     }
 
