@@ -435,6 +435,9 @@ pub fn after(after: &After, plan: &Plan, request: &Request, env: &relay::Env) {
 /// this process's git variables. git's own requests go through [`git::execute`] instead.
 pub fn command(plan: &Plan, env: &relay::Env) -> Command {
     let mut command = env.outside(&plan.program);
+    if plan.program == "gh" {
+        gh::without_secrets(&mut command);
+    }
     command.args(&plan.args).current_dir(&plan.cwd);
     command
 }

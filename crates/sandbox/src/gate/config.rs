@@ -107,9 +107,13 @@ fn unquote(value: &str) -> String {
 
 /// A remote's address that git hands to a program of its own (`helper::address`, `ext::…`),
 /// or that reads files on this computer, or could be read as an option.
+///
+/// Also one whose server could be read in two ways: what the user is shown must be where git goes.
 pub fn unsafe_url(url: &str) -> bool {
     let url = url.trim();
     let lower = url.to_lowercase();
+    let host = split_url(url).0;
+    let plain = |c: char| c.is_ascii_alphanumeric() || ".-_:[]".contains(c);
     url.is_empty()
         || url.starts_with('-')
         || url.contains("::")
@@ -119,6 +123,8 @@ pub fn unsafe_url(url: &str) -> bool {
         || url.starts_with('~')
         // A Windows path, or `C:/…`.
         || url.get(1..2) == Some(":")
+        || url.contains(|c: char| c.is_control() || c.is_whitespace() || c == '\\')
+        || (url.contains(':') && (host.is_empty() || !host.chars().all(plain)))
 }
 
 /// Where a repository keeps its git data.
@@ -195,23 +201,33 @@ impl Repo {
     }
 }
 
+/// The server (with its port, without the user) and the path of an address. The user is only
+/// looked for before the path, which may have an `@` of its own.
+fn split_url(url: &str) -> (&str, &str) {
+    let (server, path) = match url.split_once("://") {
+        Some((_, rest)) => rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len())),
+        // scp-like `user@host:path`.
+        None => {
+            let end = url.find([':', '/']).unwrap_or(url.len());
+            (&url[..end], url.get(end + 1..).unwrap_or_default())
+        }
+    };
+    (
+        server.rsplit_once('@').map_or(server, |(_, host)| host),
+        path,
+    )
+}
+
 /// A remote's address as `host/owner/name` (no scheme, user, port or `.git`), to show and to
 /// remember approvals by: `git@github.com:a/b.git` and `https://github.com/a/b` are the same.
 pub fn normalize_url(url: &str) -> String {
-    let url = url.trim();
-    let rest = match url.split_once("://") {
-        Some((_, rest)) => rest.to_owned(),
-        // scp-like `user@host:path`.
-        None => match url.split_once(':') {
-            Some((host, path)) => format!("{host}/{path}"),
-            None => url.to_owned(),
-        },
+    let (host, path) = split_url(url.trim());
+    // Without the port (an IPv6 address is in brackets).
+    let host = match host.find(']') {
+        Some(end) => &host[..=end],
+        None => host.split(':').next().unwrap_or(host),
     };
-    let rest = rest
-        .rsplit_once('@')
-        .map_or(rest.as_str(), |(_, rest)| rest);
-    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
-    let host = host.split(':').next().unwrap_or(host).to_lowercase();
+    let host = host.to_lowercase();
     let path = path.trim_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     if path.is_empty() {
@@ -275,6 +291,10 @@ mod tests {
             "~/repo",
             "-u x",
             "C:/repo",
+            "https://github.com\\@other.host/a/b",
+            "https://github.com%2f@/a/b",
+            "https:///a/b",
+            "https://github.com/a/b\nx",
         ] {
             assert!(unsafe_url(url), "{url}");
         }
@@ -298,6 +318,16 @@ mod tests {
         ] {
             assert_eq!(normalize_url(url), "github.com/Seba/App", "{url}");
         }
+        // An `@` in the path is no user: these go to another server.
+        for url in [
+            "https://other.host/x@github.com/Seba/App",
+            "https://other.host?x@github.com/Seba/App",
+            "git@other.host:x@github.com/Seba/App.git",
+        ] {
+            let shown = normalize_url(url);
+            assert!(shown.starts_with("other.host"), "{url}: {shown}");
+        }
+        assert_eq!(normalize_url("ssh://git@[::1]:22/a/b"), "[::1]/a/b");
     }
 
     #[test]
