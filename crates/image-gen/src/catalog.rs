@@ -99,6 +99,9 @@ pub struct ImageModel {
     pub needs: Needs,
     /// From here on it is the one to suggest.
     pub suggest: Needs,
+    /// A better model took its place: it still works for those who have it, but is no longer
+    /// offered or suggested.
+    pub retired: bool,
 }
 
 impl ImageModel {
@@ -150,6 +153,7 @@ impl Shape {
     }
 }
 
+/// The ones offered, from the least demanding, then the retired ones.
 pub static MODELS: &[ImageModel] = &[
     ImageModel {
         id: "sd-turbo",
@@ -199,6 +203,7 @@ pub static MODELS: &[ImageModel] = &[
             vram: 0,
             ram: 0,
         },
+        retired: false,
     },
     ImageModel {
         id: "flux2-klein-4b",
@@ -256,6 +261,7 @@ pub static MODELS: &[ImageModel] = &[
             vram: 6,
             ram: 16,
         },
+        retired: false,
     },
     ImageModel {
         id: "z-image-turbo",
@@ -313,14 +319,72 @@ pub static MODELS: &[ImageModel] = &[
             vram: 8,
             ram: 16,
         },
+        retired: false,
+    },
+    ImageModel {
+        id: "flux3-klein",
+        tier: "Most capable",
+        name: "FLUX.3 [klein]",
+        maker: "Black Forest Labs",
+        note: "Rated well above Fast and Balanced in blind votes. Needs no more memory than \
+               Balanced, but takes twice the steps.",
+        license: "FLUX Kommunity License (free for business below US $5M yearly revenue)",
+        files: &[
+            ModelFile {
+                name: "flux3-image-klein-Q4_K.gguf",
+                repo: "leejet/flux-3-image-klein-GGUF",
+                revision: "57dfa91df2284f4985a4107c399d05d12e0f9b63",
+                path: "flux3-image-klein-Q4_K.gguf",
+                size: 3_514_023_104,
+                sha256: "19ddbfbed61da4bb16ebf169aaf48e9e5db43aba557be1ee537e9f00f586092e",
+                role: Role::Diffusion,
+            },
+            ModelFile {
+                name: "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+                repo: "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+                revision: "1cd86afb9a95c410a6038ab3b40d8b578c892266",
+                path: "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+                size: 2_497_281_664,
+                sha256: "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a",
+                role: Role::TextEncoder,
+            },
+            ModelFile {
+                name: "flux2-vae.safetensors",
+                repo: "Comfy-Org/Flux-2-Klein-4B",
+                revision: "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+                path: "split_files/vae/flux2-vae.safetensors",
+                size: 336_211_292,
+                sha256: "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+                role: Role::Vae,
+            },
+        ],
+        load_args: &[],
+        recipe: Recipe {
+            side: 1024,
+            steps: 16,
+            cfg: 1.0,
+            sampler: Some("euler"),
+            flow_shift: None,
+            preview: "proj",
+        },
+        needs: Needs {
+            unified: 16,
+            vram: 8,
+            ram: 16,
+        },
+        suggest: Needs {
+            unified: 32,
+            vram: 12,
+            ram: 16,
+        },
+        retired: false,
     },
     ImageModel {
         id: "qwen-image-2512",
         tier: "Most capable",
-        name: "Qwen-Image-2512 20B",
+        name: "Qwen-Image-2512",
         maker: "Qwen (Alibaba)",
-        note: "The best open model that runs on a computer: text, layout and detail. Large and \
-               slow: minutes per picture.",
+        note: "Replaced by FLUX.3 [klein], a third of the size.",
         license: "Apache 2.0",
         files: &[
             ModelFile {
@@ -370,6 +434,7 @@ pub static MODELS: &[ImageModel] = &[
             vram: 16,
             ram: 32,
         },
+        retired: true,
     },
 ];
 
@@ -401,9 +466,14 @@ mod tests {
     }
 
     #[test]
-    fn tiers_grow() {
-        let sizes: Vec<u64> = MODELS.iter().map(|model| model.size()).collect();
-        assert!(sizes.windows(2).all(|pair| pair[0] < pair[1]), "{sizes:?}");
+    fn tiers_need_more_and_more() {
+        let offered: Vec<_> = MODELS.iter().take_while(|model| !model.retired).collect();
+        assert!(offered.windows(2).all(|pair| {
+            pair[0].needs.unified <= pair[1].needs.unified
+                && pair[0].suggest.unified < pair[1].suggest.unified
+        }));
+        // The retired ones come last.
+        assert!(MODELS[offered.len()..].iter().all(|model| model.retired));
     }
 
     #[test]

@@ -33,7 +33,7 @@ lists them to download, use or remove:
 
 | Model | Download | Languages | Speed |
 |---|---|---|---|
-| Parakeet v3 (NVIDIA, recommended) | 671 MB | 25 European languages, incl. English and Danish | very fast |
+| Parakeet Ultra (Moondream, from NVIDIA's v3; recommended) | 671 MB | 25 European languages, incl. English and Danish | very fast |
 | Whisper large-v3 turbo (OpenAI) | 1.0 GB | about 99 languages | slower |
 | Whisper small (OpenAI) | 375 MB | about 99 languages | fast |
 | Moonshine v2 (Moonshine AI) | 141 MB | English only | fastest |
@@ -41,7 +41,9 @@ lists them to download, use or remove:
 A download asks first and shows its files and their sizes. It runs in the background, from a
 pinned Hugging Face revision, and every file is checked against its SHA-256 before the model is
 used. Its progress, speed and time left show here and in a bar at the top of the chat; the ×
-beside either bar cancels it. Models are kept in `~/.pi/agent/pistachio/speech/`.
+beside either bar cancels it. A model that a better one took the place of is only listed if you
+have it; Pistachio offers to [replace it](../general.md#updates) after an update. Models are kept
+in `~/.pi/agent/pistachio/speech/`.
 
 ## Dictation
 

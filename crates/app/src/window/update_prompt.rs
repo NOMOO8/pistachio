@@ -29,6 +29,10 @@ pub(super) enum Prompt {
         from: SharedString,
         notes: Vec<updates::notes::Section>,
     },
+    /// Models that are here and have a better one in their place (see [`super::replace_models`]).
+    Replace {
+        models: Vec<&'static replace_models::Replacement>,
+    },
     /// A shared project was just made: how it shares by itself.
     Sharing {
         project: String,
@@ -295,6 +299,18 @@ impl MainWindow {
         if let Some(Prompt::Crash { report, .. }) = &self.update_prompt {
             crate::app::crash::mark_handled(report);
         }
+        if let Some(Prompt::Replace { models }) = &self.update_prompt {
+            replace_models::closed(models, cx);
+        }
+        // What changed, then the models it replaces.
+        if matches!(self.update_prompt, Some(Prompt::WhatsNew { .. })) {
+            let models = replace_models::to_ask(cx);
+            if !models.is_empty() {
+                self.update_prompt = Some(Prompt::Replace { models });
+                cx.notify();
+                return;
+            }
+        }
         if self.update_prompt.take().is_some() {
             if let Backdrop::Blurred(image) =
                 std::mem::replace(&mut self.update_backdrop, Backdrop::None)
@@ -413,7 +429,10 @@ impl MainWindow {
         }
         let prompt = self.update_prompt.as_ref()?;
         // The release sheets reach the card's edges (their footer bar does).
-        let sheet = matches!(prompt, Prompt::Update { .. } | Prompt::WhatsNew { .. });
+        let sheet = matches!(
+            prompt,
+            Prompt::Update { .. } | Prompt::WhatsNew { .. } | Prompt::Replace { .. }
+        );
         let card = match prompt {
             Prompt::Update {
                 release,
@@ -426,6 +445,7 @@ impl MainWindow {
                 from,
                 notes,
             } => render_whats_new(version, from, notes, cx),
+            Prompt::Replace { models } => replace_models::render(models, cx),
             Prompt::Crash {
                 report,
                 about,
@@ -561,7 +581,7 @@ impl MainWindow {
             .child(release_sheet::header(
                 format!("Pistachio {version} is ready"),
                 detail,
-                release.page_url.clone(),
+                Some(release.page_url.clone()),
                 cx,
             ))
             .when(!sections.is_empty() && !working, |this| {
@@ -764,7 +784,7 @@ fn render_whats_new(
         .child(release_sheet::header(
             "Pistachio is up to date",
             format!("Now {version}, updated from {from}"),
-            format!("{RELEASES_URL}/tag/v{version}"),
+            Some(format!("{RELEASES_URL}/tag/v{version}")),
             cx,
         ))
         .child(release_sheet::sections(

@@ -357,6 +357,14 @@ impl Imaging {
 
     /// Downloads `model`, and the engine if it is missing, and makes it the one in use.
     pub fn download(&mut self, model: &'static ImageModel, cx: &mut Context<Self>) {
+        self.fetch(model, cx);
+        AppSettings::update(cx, |settings| {
+            model.id.clone_into(&mut settings.image_model);
+        });
+    }
+
+    /// Downloads `model`, and the engine if it is missing.
+    pub fn fetch(&mut self, model: &'static ImageModel, cx: &mut Context<Self>) {
         self.engine_download = None;
         if let Some(build) = self.build()
             && !self.engines.read(cx).is_installed(build.id)
@@ -369,9 +377,6 @@ impl Imaging {
         }
         self.models
             .update(cx, |models, cx| models.start_download(model, cx));
-        AppSettings::update(cx, |settings| {
-            model.id.clone_into(&mut settings.image_model);
-        });
     }
 
     /// Stops the downloads of `model` and of the engine.

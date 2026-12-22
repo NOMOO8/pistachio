@@ -463,6 +463,10 @@ with a link to the full release notes:
 Nothing is downloaded without a yes. After an update, the same card shows what changed since the
 version you had, and **Continue** closes it.
 
+If a speech or image model you have downloaded has a better one in its place, a second card then
+offers to swap them. **Replace** downloads the new model and deletes the old one once the new one is
+ready. **Not now** keeps the old model, which goes on working.
+
 Every download in Pistachio (updates, local models, document parsers, speech, naming and image
 models, SearXNG) first checks that the internet can be reached. When it can't, its button shows a
 crossed-out Wi-Fi icon and says **No internet**; clicking it checks again.

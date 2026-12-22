@@ -154,6 +154,7 @@ fn main() {
         pi::search_server::init(cx);
         models::local::init(cx);
         imaging::init(cx);
+        window::replace_models::init(cx);
         app::settings::apply_pi_program(cx);
         cx.set_global(projects::Projects::load());
         projects::shared::init(cx);

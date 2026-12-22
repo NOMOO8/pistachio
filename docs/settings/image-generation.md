@@ -47,18 +47,21 @@ here.
 | Tiny | SD-Turbo (Stability AI) | 5.2 GB | 512 × 512, 1 step | Stability AI Community License (free below US $1M yearly revenue) |
 | Fast | FLUX.2 [klein] 4B (Black Forest Labs) | 5.3 GB | 1024 × 1024, 4 steps | Apache 2.0 |
 | Balanced | Z-Image-Turbo 6B (Tongyi-MAI) | 6.7 GB | 1024 × 1024, 8 steps | Apache 2.0 |
-| Most capable | Qwen-Image-2512 20B (Qwen) | 17.3 GB | 1024 × 1024, 20 steps | Apache 2.0 |
+| Most capable | FLUX.3 [klein] 5.6B (Black Forest Labs) | 6.3 GB | 1024 × 1024, 16 steps | FLUX Kommunity License (free for business below US $5M yearly revenue) |
 
 SD-Turbo runs on the processor alone: on an M3 Pro a picture took about 9 seconds with the
 graphics and 17 seconds on four processor cores, loading included. The others want a Mac with
-16 GB (Fast, Balanced) or 32 GB (Most capable), or a graphics card with 6, 8 or 12 GB beside
-16–32 GB of memory.
+16 GB, or a graphics card with 6 GB (Fast) or 8 GB (Balanced, Most capable) beside 16 GB of
+memory. Most capable takes twice the steps of Balanced, so it is suggested from 32 GB on a Mac or
+a 12 GB graphics card.
 
 **Download** asks first and lists every file, its size and what it is for, with the engine when
 it is missing. The download runs in the background, from pinned Hugging Face revisions and
 GitHub releases, and every file is checked against its SHA-256. While it runs, the model's row
 shows the progress (the engine's included), the speed and the time left; the × beside the bar
-cancels it. A downloaded model can be chosen (**Use**) or removed. Everything goes to
+cancels it. A downloaded model can be chosen (**Use**) or removed. A model
+that a better one took the place of is only listed if you have it; Pistachio offers to
+[replace it](../general.md#updates) after an update. Everything goes to
 `~/.pi/agent/pistachio/images/`.
 
 ## The tool

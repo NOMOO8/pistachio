@@ -61,6 +61,7 @@ pub fn suggested(hardware: &Hardware) -> &'static ImageModel {
     MODELS
         .iter()
         .rev()
+        .filter(|model| !model.retired)
         .find(|model| {
             fit(model, hardware) == Fit::Good && meets(hardware, model.suggest) == Fit::Good
         })
@@ -112,16 +113,16 @@ mod tests {
             "z-image-turbo"
         );
         assert_eq!(
-            fit(&MODELS[3], &computer(Os::Macos, true, 36, None)),
+            fit(&MODELS[3], &computer(Os::Macos, true, 16, None)),
             Fit::Good
         );
         assert_eq!(
             suggested(&computer(Os::Macos, true, 36, None)).id,
-            "z-image-turbo"
+            "flux3-klein"
         );
         assert_eq!(
             suggested(&computer(Os::Macos, true, 64, None)).id,
-            "qwen-image-2512"
+            "flux3-klein"
         );
     }
 
@@ -135,8 +136,8 @@ mod tests {
         assert_eq!(suggested(&office).id, "sd-turbo");
         let gamer = computer(Os::Windows, false, 32, Some((8, false)));
         assert_eq!(suggested(&gamer).id, "z-image-turbo");
-        assert_eq!(fit(&MODELS[3], &gamer), Fit::Slow);
+        assert_eq!(fit(&MODELS[3], &gamer), Fit::Good);
         let workstation = computer(Os::Linux, false, 64, Some((24, false)));
-        assert_eq!(suggested(&workstation).id, "qwen-image-2512");
+        assert_eq!(suggested(&workstation).id, "flux3-klein");
     }
 }

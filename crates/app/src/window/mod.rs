@@ -17,6 +17,7 @@ mod pi_setup;
 mod projects;
 mod release_sheet;
 mod render;
+pub mod replace_models;
 mod scripted;
 mod sessions;
 mod side;
@@ -313,6 +314,9 @@ impl MainWindow {
                     crate::stt::ui::notify_download(event, window, cx);
                 },
             ),
+            cx.observe(&crate::stt::models::models(cx), |this, _, cx| {
+                this.replacements_changed(cx);
+            }),
             cx.subscribe_in(
                 &crate::pi::search_server::search_server(cx),
                 window,
@@ -368,6 +372,9 @@ impl MainWindow {
         // control went away), it comes back here for the same reason.
         let focus_handle = cx.focus_handle();
         let mut subscriptions = subscriptions;
+        if let Some(imaging) = crate::imaging::try_imaging(cx) {
+            subscriptions.push(cx.observe(&imaging, |this, _, cx| this.replacements_changed(cx)));
+        }
         if let Some(models) = image_models {
             subscriptions.push(cx.subscribe_in(
                 &models,
@@ -406,6 +413,7 @@ impl MainWindow {
                 this.open_panels(&open_at_startup, window, cx);
                 if !scripted {
                     this.show_whats_new_if_updated(window, cx);
+                    this.show_replacements_if_any(window, cx);
                     this.show_crash_report_if_any(window, cx);
                     this.look_for_pi(window, cx);
                     cx.background_executor()

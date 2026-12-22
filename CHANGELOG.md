@@ -6,6 +6,20 @@ All notable changes to Pistachio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Better models are offered after an update.** When a speech or image model you have downloaded
+  has a better one in its place, a card after "What's new" offers to replace it. The old model is
+  deleted once the new one is ready, and **Not now** keeps it working.
+
+### Changed
+
+- **Speech to text: Parakeet Ultra replaces Parakeet v3.** It makes fewer mistakes in all 25
+  languages, at the same size.
+- **Image generation: FLUX.3 [klein] replaces Qwen-Image-2512 as Most capable.** It is a third of
+  the size (6.3 GB) and runs on a 16 GB Mac or an 8 GB graphics card. Its license is free for
+  business below US $5M yearly revenue.
+
 ### Fixed
 
 - **The sandbox no longer trusts a `.git` file that a command could have written.** A command

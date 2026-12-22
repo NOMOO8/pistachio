@@ -42,6 +42,7 @@ impl Render for DownloadDialog {
         let muted = cx.theme().muted_foreground;
         let rows: Vec<AnyElement> = MODELS
             .iter()
+            .filter(|model| !model.retired)
             .map(|model| {
                 let selected = model.id == self.selected.id;
                 model_card(model, selected, cx)
@@ -323,6 +324,7 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
     let downloading = models.download().map(|download| download.model.id);
     let rows: Vec<AnyElement> = MODELS
         .iter()
+        .filter(|model| !model.retired || models.is_installed(model.id))
         .map(|model| {
             let installed = models.is_installed(model.id);
             let in_use = installed && *chosen == model.id;

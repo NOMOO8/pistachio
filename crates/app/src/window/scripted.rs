@@ -60,6 +60,7 @@ impl MainWindow {
                 "pi-missing" => self.show_pi_missing(window, cx),
                 "crash" => crate::app::crash::crash_on_purpose(),
                 "crash-report" => self.show_crash_report_if_any(window, cx),
+                "replace-models" => self.show_replacements_if_any(window, cx),
                 "manage-hosts" => self.open_manage_hosts(window, cx),
                 "skills" => self.toggle_skills(window, cx),
                 "settings" => self.open_settings(&OpenSettings, window, cx),

@@ -11,11 +11,11 @@ use widgets::AppIcon;
 /// The card's text size.
 const TEXT: Pixels = px(13.);
 
-/// The logo, the title and what it is about, and a link to the release notes at `page`.
+/// The logo, the title and what it is about, and a link to the release notes at `page`, if any.
 pub(super) fn header(
     title: impl Into<SharedString>,
     detail: impl Into<SharedString>,
-    page: String,
+    page: Option<String>,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -59,7 +59,7 @@ pub(super) fn header(
                         .child(detail.into()),
                 ),
         )
-        .child(
+        .children(page.map(|page| {
             div()
                 .id("release-notes")
                 .debug_selector(|| "release-notes".into())
@@ -69,8 +69,8 @@ pub(super) fn header(
                 .cursor_pointer()
                 .hover(|style| style.underline())
                 .child("Release notes ↗")
-                .on_click(move |_, _, cx| cx.open_url(&page)),
-        )
+                .on_click(move |_, _, cx| cx.open_url(&page))
+        }))
 }
 
 /// The changes, section by section, in a list that scrolls past `max_height`.
