@@ -126,6 +126,12 @@ fn main() {
         {
             log::warn!("a limited network for sandboxed commands is unavailable: {error}");
         }
+        // The app's own git, not one a command put in a folder it may change.
+        if sandbox::SUPPORTED
+            && let Some(path) = sandbox::outside::path()
+        {
+            workspace::git::use_path(path);
+        }
         init(cx);
         app::perf::phase("gpui_kit_init");
         cx.set_global(settings);

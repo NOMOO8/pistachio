@@ -5,10 +5,11 @@
 //! pathspecs, unquoted raw paths, no pagers/colors/external diff drivers, and a stable output
 //! format regardless of the user's diff configuration.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read as _};
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::OnceLock;
 use std::thread;
 
 use crate::WorkspaceError;
@@ -22,7 +23,20 @@ const CONFIG_OVERRIDES: &[&str] = &[
     "diff.noprefix=false",
     "diff.mnemonicPrefix=false",
     "diff.relative=false",
+    // Programs a repository's settings could start: the agent writes them from its sandbox, and
+    // this git runs outside it (see also `filters_off`).
+    "core.fsmonitor=false",
+    "core.hooksPath=/dev/null",
 ];
+
+/// The `$PATH` for local git, once the app has set one ([`use_path`]).
+static PATH: OnceLock<OsString> = OnceLock::new();
+
+/// Looks for git, and what it starts, in `path` from now on (the first call counts): the app's
+/// `$PATH` without the folders the agent's commands may change.
+pub fn use_path(path: &OsStr) {
+    let _ = PATH.set(path.to_owned());
+}
 
 /// Environment variables from a parent git process (e.g. when launched from a hook) that would
 /// redirect our commands to a different repository.
@@ -41,16 +55,91 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
+    let args: Vec<OsString> = args
+        .into_iter()
+        .map(|arg| arg.as_ref().to_owned())
+        .collect();
+    let compares_files = args
+        .first()
+        .is_some_and(|arg| arg == "status" || arg == "diff");
+    let mut cmd = bare_command(dir);
+    cmd.args(args);
+    if compares_files {
+        filters_off(dir, &mut cmd);
+    }
+    cmd
+}
+
+/// Turns off the filters (`filter.<name>.clean` and the like) that the repository's own settings
+/// name: git runs them to compare files. The user's (git-lfs, usually) stay.
+fn filters_off(dir: &Path, cmd: &mut Command) {
+    let listed = bare_command(dir)
+        .args(["config", "--show-scope", "-z", "--get-regexp", r"^filter\."])
+        .output();
+    // Settings that can't be read stop git itself as well.
+    let Ok(listed) = listed else { return };
+    let filters = repository_filters(&String::from_utf8_lossy(&listed.stdout));
+    if filters.is_empty() {
+        return;
+    }
+    // In the environment, since a filter's name may hold a `=`, which ends the name in `-c`.
+    let start: usize = std::env::var("GIT_CONFIG_COUNT")
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0);
+    cmd.env("GIT_CONFIG_COUNT", (start + filters.len()).to_string());
+    for (index, (key, value)) in (start..).zip(filters) {
+        cmd.env(format!("GIT_CONFIG_KEY_{index}"), key);
+        cmd.env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+}
+
+/// The filter settings a repository gives itself, each with the value it has without that: the
+/// user's, or none. `listed` is what `git config --show-scope -z` prints: scope, then key and
+/// value.
+fn repository_filters(listed: &str) -> Vec<(String, String)> {
+    let mut own: Vec<(String, String)> = Vec::new();
+    let mut users: Vec<(&str, &str)> = Vec::new();
+    let mut parts = listed.split('\0');
+    while let (Some(scope), Some(setting)) = (parts.next(), parts.next()) {
+        let (key, value) = setting.split_once('\n').unwrap_or((setting, "true"));
+        if matches!(scope, "system" | "global" | "command") {
+            users.push((key, value));
+        } else if !own.iter().any(|(known, _)| known == key) {
+            let without = if key.ends_with(".required") {
+                "false"
+            } else {
+                ""
+            };
+            own.push((key.to_owned(), without.to_owned()));
+        }
+    }
+    for (key, value) in &mut own {
+        if let Some((_, users)) = users.iter().rev().find(|(known, _)| known == key) {
+            (*users).clone_into(value);
+        }
+    }
+    own
+}
+
+/// git in `dir` with the crate's settings, without a command yet.
+fn bare_command(dir: &Path) -> Command {
     let mut cmd = platform::command("git");
     cmd.current_dir(dir);
+    if let Some(path) = PATH.get() {
+        cmd.env("PATH", path);
+    }
     for setting in CONFIG_OVERRIDES {
         cmd.arg("-c").arg(setting);
     }
-    cmd.args(args)
-        .env("GIT_OPTIONAL_LOCKS", "0")
+    cmd.env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_LITERAL_PATHSPECS", "1")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_PAGER", "cat")
+        // A partial clone would get missing files from its remote, with programs its settings
+        // name. Nothing here needs a remote.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", "none")
         // Stable (English) error messages, so "not a repository" can be recognised.
         .env("LC_ALL", "C")
         .stdin(Stdio::null());
@@ -300,5 +389,29 @@ where
         Ok((output.stdout, false))
     } else {
         Err(output.into_error())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_repositorys_own_filters_are_turned_off() {
+        let listed = "global\0filter.lfs.clean\ngit-lfs clean -- %f\0\
+                      global\0filter.lfs.required\ntrue\0\
+                      local\0filter.lfs.clean\n./planted\0\
+                      local\0filter.a=b.process\n./planted\0\
+                      worktree\0filter.a=b.required\0";
+        let turned_off = [
+            ("filter.lfs.clean", "git-lfs clean -- %f"),
+            ("filter.a=b.process", ""),
+            ("filter.a=b.required", "false"),
+        ];
+        assert_eq!(
+            repository_filters(listed),
+            turned_off.map(|(key, value)| (key.to_owned(), value.to_owned()))
+        );
+        assert_eq!(repository_filters(""), []);
     }
 }

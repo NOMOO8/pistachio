@@ -17,7 +17,14 @@ const NULL_DEVICE: &str = "NUL";
 const NULL_DEVICE: &str = "/dev/null";
 
 /// Arguments shared by every tracked-changes diff.
-const DIFF_ARGS: &[&str] = &["diff", "--no-color", "--no-ext-diff", "--find-renames"];
+const DIFF_ARGS: &[&str] = &[
+    "diff",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--find-renames",
+    "--ignore-submodules=dirty",
+];
 
 /// Exit codes of `git diff --no-index`: 0 = identical, 1 = differences.
 const NO_INDEX_OK: &[i32] = &[0, 1];
@@ -56,6 +63,7 @@ pub fn file_diff_at(loc: &Location, cwd: &Path, path: &Path) -> Result<String, W
             "-z",
             "--untracked-files=no",
             "--find-renames",
+            "--ignore-submodules=dirty",
         ],
         &[0],
     )?;
@@ -210,10 +218,17 @@ fn tracked_diff_args(base: &str, paths: &[&Path]) -> Vec<OsString> {
 }
 
 fn untracked_diff_args(rel: &Path) -> Vec<OsString> {
-    let mut args: Vec<OsString> = ["diff", "--no-color", "--no-ext-diff", "--no-index", "--"]
-        .iter()
-        .map(OsString::from)
-        .collect();
+    let mut args: Vec<OsString> = [
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-index",
+        "--",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
     args.push(NULL_DEVICE.into());
     args.push(rel.as_os_str().to_owned());
     args
@@ -284,7 +299,9 @@ mod tests {
                 "diff",
                 "--no-color",
                 "--no-ext-diff",
+                "--no-textconv",
                 "--find-renames",
+                "--ignore-submodules=dirty",
                 "HEAD",
                 "--",
                 "-weird",
