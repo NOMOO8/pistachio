@@ -239,6 +239,9 @@ fn run(dir: &Path, exe: &Path, args: &[OsString]) -> i32 {
             }
         }
     }
+    if let Some(policy) = &policy {
+        away_from_sockets(&mut command, policy);
+    }
     if let Some(endpoint) = &proxy {
         // The session (its gate's socket), so the proxy asks in the right conversation.
         let session = std::env::var_os(crate::gate::shim::SOCKET_ENV)
@@ -260,6 +263,26 @@ fn run(dir: &Path, exe: &Path, args: &[OsString]) -> i32 {
         return crate::windows::run(&command, policy, dir);
     }
     exec(command, program)
+}
+
+/// Nothing in `command`'s environment that leads to the hidden sockets: without its address
+/// programs don't try the SSH agent, and `tmux` keeps servers of its own, in the sandbox.
+fn away_from_sockets(command: &mut Command, policy: &Policy) {
+    let hidden = |path: &Path| policy.hidden.contains(&crate::paths::resolve(path));
+    if std::env::var_os("SSH_AUTH_SOCK").is_some_and(|socket| hidden(Path::new(&socket))) {
+        command.env_remove("SSH_AUTH_SOCK");
+    }
+    let tmux = policy.hidden.iter().find_map(|path| {
+        let name = path.file_name()?.to_str()?;
+        name.starts_with("tmux-").then_some(name)
+    });
+    if let Some(name) = tmux {
+        command.env_remove("TMUX");
+        let own = std::env::temp_dir().join(format!("pistachio-{name}"));
+        if std::fs::create_dir_all(&own).is_ok() {
+            command.env("TMUX_TMPDIR", own);
+        }
+    }
 }
 
 fn plain(program: &OsString, args: &[OsString]) -> Command {

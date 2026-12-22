@@ -133,6 +133,11 @@ pub const ALWAYS_HIDDEN: &[&str] = &[
     "~/.git-credentials",
     "~/.npmrc",
     "~/.pypirc",
+    "~/.cargo/credentials.toml",
+    "~/.cargo/credentials",
+    "~/.gem/credentials",
+    "~/.cache/huggingface/token",
+    "~/.cache/huggingface/stored_tokens",
     "~/.password-store",
     "~/.local/share/keyrings",
     "~/.pi/agent/auth.json",
@@ -214,7 +219,18 @@ pub fn default_tools(cx: &crate::Context, existing_only: bool) -> Vec<Allowed> {
                 .map(|&path| Allowed::new(path, false)),
         )
         .collect();
+    // Commands may put links in the caches: one there must not open where it leads.
+    let caches: Vec<PathBuf> = TOOL_CACHES
+        .iter()
+        .flat_map(|path| {
+            let path = expand(path, Some(home));
+            [resolve(&path), path]
+        })
+        .collect();
     for dir in &cx.path {
+        if caches.iter().any(|cache| dir.starts_with(cache)) {
+            continue;
+        }
         let dir = resolve(dir);
         if !dir.starts_with(&real_home) || dir == real_home || (existing_only && !dir.exists()) {
             continue;
@@ -339,6 +355,7 @@ mod tests {
                 home.clone(),
                 PathBuf::from("/usr/bin"),
             ],
+            sockets: Vec::new(),
         };
         let tools = default_tools(&cx, true);
         let shown: Vec<(&str, bool)> = tools
@@ -356,6 +373,19 @@ mod tests {
             ]
         );
         assert!(default_tools(&cx, false).len() > tools.len());
+        // A link a command put in a cache folder on `$PATH` opens nothing.
+        #[cfg(unix)]
+        {
+            std::fs::create_dir_all(home.join("private")).expect("mkdir");
+            std::os::unix::fs::symlink(home.join("private"), home.join(".cargo/bin"))
+                .expect("symlink");
+            let cx = crate::Context {
+                path: vec![home.join(".cargo/bin")],
+                ..cx.clone()
+            };
+            let tools = default_tools(&cx, true);
+            assert!(!tools.iter().any(|tool| tool.path.contains("private")));
+        }
         let changed = Settings {
             tools: Some(vec![Allowed::new("~/.cargo", false)]),
             ..Settings::default()

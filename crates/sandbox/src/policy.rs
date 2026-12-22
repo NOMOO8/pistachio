@@ -46,6 +46,64 @@ pub struct Context {
     /// The folders of `$PATH`: those in the home folder hold the user's own tools, which stay
     /// readable with the tool folders.
     pub path: Vec<PathBuf>,
+    /// Sockets (or folders of them) of programs that act for whoever connects, outside the
+    /// sandbox: hidden, unless the user allowed exactly that one.
+    pub sockets: Vec<PathBuf>,
+}
+
+/// The sockets of [`Context::sockets`] on this computer: the SSH agent (signing and logging in
+/// as the user), Docker and Podman (which mount any folder), `tmux` and `screen` (which type into
+/// the user's own terminals) and, on Linux, the user's services (`systemd`, the desktop's bus).
+fn sockets(home: Option<&Path>) -> Vec<PathBuf> {
+    let mut sockets = Vec::new();
+    if !cfg!(unix) {
+        return sockets;
+    }
+    let var = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    sockets.extend(var("SSH_AUTH_SOCK").map(PathBuf::from));
+    sockets.extend(
+        var("DOCKER_HOST").and_then(|host| host.strip_prefix("unix://").map(PathBuf::from)),
+    );
+    // A variable that names a whole folder would hide more than a socket.
+    sockets.retain(|socket| socket.is_absolute() && !socket.is_dir());
+    sockets.extend(
+        [
+            "/var/run/docker.sock",
+            "/run/podman",
+            "/run/containerd",
+            "/run/screen",
+            "/tmp/screens",
+        ]
+        .map(PathBuf::from),
+    );
+    if let Some(home) = home {
+        sockets.extend(
+            [
+                ".docker/run",
+                ".docker/desktop",
+                ".orbstack/run",
+                ".colima",
+                ".rd",
+                ".local/share/containers/podman/machine",
+                ".screen",
+            ]
+            .map(|path| home.join(path)),
+        );
+    }
+    #[cfg(unix)]
+    if let Some(uid) = home
+        .and_then(|home| std::fs::metadata(home).ok())
+        .map(|meta| std::os::unix::fs::MetadataExt::uid(&meta))
+    {
+        sockets.push(PathBuf::from(format!("/tmp/tmux-{uid}")));
+        if cfg!(target_os = "linux") {
+            sockets.push(PathBuf::from(format!("/run/user/{uid}")));
+        }
+    }
+    if cfg!(target_os = "macos") {
+        sockets.push(std::env::temp_dir().join(".screen"));
+    }
+    sockets
 }
 
 impl Context {
@@ -74,11 +132,13 @@ impl Context {
             .or_else(|| home.as_ref().map(|home| home.join(".pi").join("agent")));
         let path =
             std::env::var_os("PATH").map_or_default(|path| std::env::split_paths(&path).collect());
+        let sockets = sockets(home.as_deref());
         Self {
             home,
             temp,
             agent_dir,
             path,
+            sockets,
         }
     }
 }
@@ -137,6 +197,18 @@ impl Policy {
         if let Some(agent) = &cx.agent_dir {
             hidden.push(resolve(&agent.join("auth.json")));
         }
+        let allowed_sockets: Vec<PathBuf> = settings
+            .allowed
+            .iter()
+            .filter(|allowed| allowed.read && !allowed.path.trim().is_empty())
+            .map(|allowed| at(allowed.path.trim()))
+            .collect();
+        hidden.extend(
+            cx.sockets
+                .iter()
+                .map(|socket| resolve(socket))
+                .filter(|socket| !allowed_sockets.contains(socket)),
+        );
         let mut private: Vec<PathBuf> = home.map(resolve).into_iter().collect();
         // Only absolute paths mean something to the kernel.
         for list in [&mut writable, &mut readable, &mut hidden, &mut private] {
@@ -224,6 +296,14 @@ fn git_dirs(project: &Path, writable: &[PathBuf]) -> Vec<PathBuf> {
         return Vec::new();
     };
     if dot_git.is_dir() {
+        // As a link it may lead anywhere: it counts only where commands could not have made it.
+        let is_link = dot_git
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.file_type().is_symlink());
+        let entry = resolve(top).join(".git");
+        if is_link && writable.iter().any(|root| entry.starts_with(root)) {
+            return Vec::new();
+        }
         return vec![resolve(&dot_git)];
     }
     // A worktree: `.git` is a file saying `gitdir: <its folder>`, which names the common
@@ -294,7 +374,53 @@ mod tests {
                 home.join("bin"),
                 home.to_path_buf(),
             ],
+            sockets: Vec::new(),
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_git_link_made_by_a_command_opens_nothing() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let home = resolve(dir.path());
+        let project = home.join("code/app");
+        std::fs::create_dir_all(&project).expect("mkdir");
+        std::fs::create_dir_all(home.join("other")).expect("mkdir");
+        std::os::unix::fs::symlink(home.join("other"), project.join(".git")).expect("symlink");
+        let policy =
+            Policy::for_project(&Settings::default(), &project, &context(&home)).expect("policy");
+        assert!(!policy.may_write(&home.join("other/x")));
+        // In a repository around the project, commands can't have made it.
+        std::fs::remove_file(project.join(".git")).expect("remove");
+        std::os::unix::fs::symlink(home.join("other"), home.join("code/.git")).expect("symlink");
+        let policy =
+            Policy::for_project(&Settings::default(), &project, &context(&home)).expect("policy");
+        assert!(policy.may_write(&home.join("other/index")));
+    }
+
+    #[test]
+    fn sockets_of_helpers_are_hidden_unless_allowed_by_name() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let home = resolve(dir.path());
+        let docker = home.join("run/docker.sock");
+        let agent = system_temp().join("agent.sock");
+        let cx = Context {
+            sockets: vec![docker.clone(), agent.clone()],
+            ..context(&home)
+        };
+        let policy = |allowed: Vec<Allowed>| {
+            let settings = Settings {
+                allowed,
+                ..Settings::default()
+            };
+            Policy::for_project(&settings, &home.join("app"), &cx).expect("policy")
+        };
+        let default = policy(vec![Allowed::new("~/run", true)]);
+        assert!(!default.may_read(&docker));
+        assert!(!default.may_read(&agent));
+        let chosen = policy(vec![Allowed::new("~/run/docker.sock", true)]);
+        assert!(chosen.may_write(&docker));
+        assert!(!chosen.may_read(&agent));
     }
 
     #[test]
@@ -416,6 +542,16 @@ mod tests {
         assert!(policy.may_read(&home.join("Documents/a.txt")));
         assert!(!policy.may_read(&home.join(".ssh/id_ed25519")));
         assert!(!policy.may_read(&home.join(".aws/credentials")));
+        // Also the logins in folders of tools that are open.
+        let policy = Policy::for_project(&Settings::default(), &home.join("app"), &context(&home))
+            .expect("policy");
+        for login in [
+            ".cargo/credentials.toml",
+            ".gem/credentials",
+            ".cache/huggingface/token",
+        ] {
+            assert!(!policy.may_read(&home.join(login)), "{login}");
+        }
     }
 
     #[test]

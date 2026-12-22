@@ -13,16 +13,18 @@ pub fn is_secret(name: &str) -> bool {
         "_PASSWORD",
         "_PASSWD",
         "_CREDENTIALS",
+        "_ACCESS_KEY",
+        "_PRIVATE_KEY",
+        "_PASSPHRASE",
+        "_PAT",
     ];
     const NAMES: &[&str] = &[
-        "GH_TOKEN",
-        "GITHUB_TOKEN",
-        "HF_TOKEN",
-        "NPM_TOKEN",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_SESSION_TOKEN",
-        "GOOGLE_APPLICATION_CREDENTIALS",
-        "AZURE_CLIENT_SECRET",
+        "API_KEY",
+        "TOKEN",
+        "SECRET",
+        "PASSWORD",
+        "PGPASSWORD",
+        "MYSQL_PWD",
     ];
     let upper = name.to_ascii_uppercase();
     NAMES.contains(&upper.as_str()) || SUFFIXES.iter().any(|suffix| upper.ends_with(suffix))
@@ -41,6 +43,10 @@ mod tests {
             "GH_TOKEN",
             "AWS_SECRET_ACCESS_KEY",
             "my_service_password",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "DEPLOY_PRIVATE_KEY",
+            "PGPASSWORD",
+            "TOKEN",
         ] {
             assert!(is_secret(name), "{name}");
         }
@@ -48,6 +54,8 @@ mod tests {
             "PATH",
             "HOME",
             "SSH_AUTH_SOCK",
+            "MONKEY",
+            "CARGO_HOME_PATH",
             "TOKENIZERS_PARALLELISM",
             "PI_MODEL",
         ] {

@@ -272,11 +272,18 @@ pub fn run(command: &std::process::Command, policy: &Policy, dir: &Path) -> i32 
     let mut granted = Vec::new();
     for grant in wanted {
         // Taking a label back resets those inside the folder, hidden paths' among them.
-        let done = stale.is_empty() && record.grants.contains(&grant);
-        if done || sys::grant(&grant).is_ok() {
-            granted.push(grant);
+        // A hidden file loses its label when a program saves it by replacing it.
+        let replaced = grant.access == Access::Deny && grant.path.is_file();
+        let done = !replaced && stale.is_empty() && record.grants.contains(&grant);
+        match if done { Ok(()) } else { sys::grant(&grant) } {
+            Ok(()) => granted.push(grant),
+            // A folder Windows keeps no labels for (a FAT drive) is open to everyone anyway.
+            Err(error) if grant.access == Access::Deny => eprintln!(
+                "Pistachio's sandbox: {} could not be hidden: {error}",
+                grant.path.display()
+            ),
+            Err(_) => {}
         }
-        // A folder Windows keeps no labels for (a FAT drive) is open to everyone anyway.
     }
     record.grants = granted;
     let _ = record.save(dir, project);
