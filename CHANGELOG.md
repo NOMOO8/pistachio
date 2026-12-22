@@ -28,6 +28,33 @@ All notable changes to Pistachio are listed here. The format follows
   now made after every file is in place. The archives are pinned by checksum, so this hardens
   rather than closes a hole.
 
+- **A sandboxed command can't open more folders for the next one.** The sandbox's rules are worked
+  out for every command, and a command could replace `.git` or a folder it may change with a link
+  to another folder, which the next command could then use. Links to files that don't exist yet
+  are now followed too, so `write` can't make a file outside through one.
+- **Sandboxed commands can't have other programs act for them.** The SSH agent, Docker, Podman,
+  `tmux`, `screen` and, on Linux, the desktop's services could be reached from the sandbox, and on
+  macOS `open` and AppleScript worked. **`docker` no longer works in sandboxed sessions** unless
+  you add its socket under Allowed folders.
+- **More logins are hidden:** cargo's, gem's and Hugging Face's, and variables such as
+  `PGPASSWORD`, `TOKEN` and names ending in `_PRIVATE_KEY` or `_PASSPHRASE`.
+- **Showing a folder's changes starts no program the repository names.** The app's own git followed
+  the repository's settings (`core.fsmonitor`, filters, `textconv`), which the agent can write,
+  so it could run a program outside the sandbox.
+- **`gh` in the sandbox runs only options Pistachio knows, for the repository the question names.**
+  Options written together (`-dF file`), links to another repository, files read by `--attach`
+  and `--jq` filters that read the environment got past the checks.
+- **The question about a remote shows where git really goes** when the address has an `@` in its
+  path (`https://other.host/x@github.com/you/repo` was shown as `github.com/you/repo`).
+- **Programs run with your keys are not taken from folders commands may change** (`~/.cargo/bin`,
+  say), and SSH signatures are written by the sandboxed side.
+- **Allowing a website on an unusual port allows that port only,** and a command can't answer the
+  question itself where the sandbox's folder has a long path.
+- **On Windows, a hidden file stays hidden after a program saves it again.** Its label was set
+  once, and lost when the file was replaced.
+- **A small spreadsheet can't fill the memory.** Two cells in opposite corners of an `.xlsx` or
+  `.xlsb` sheet made a table of billions; now the rows that don't fit are left out.
+
 ## [0.8.6] - 2026-12-20
 
 ### Added

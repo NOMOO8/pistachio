@@ -505,8 +505,11 @@ Linux and Windows).
   can be listed, since programs find their working folder that way, but nothing in them read.
 - **Always hidden**, also inside an allowed folder: `~/.ssh`, `~/.aws`, `~/.azure`,
   `~/.config/gcloud`, `~/.gnupg`, `~/.config/gh`, `~/.docker/config.json`, `~/.kube`, `~/.netrc`,
-  `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, password stores and keychains, and pi's
-  `auth.json`. Environment variables that hold keys and tokens (names ending in `_API_KEY`,
+  `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, the saved logins of cargo, gem and Hugging Face,
+  password stores and keychains, and pi's `auth.json`. Also the sockets of programs that would act
+  for a command outside the sandbox (SSH agent, Docker and Podman, `tmux` and `screen`, the
+  desktop's services on Linux), unless the socket itself is an allowed folder; on macOS `open` and
+  AppleScript start no apps. Environment variables that hold keys and tokens (names ending in `_API_KEY`,
   `_TOKEN`, `_SECRET`, …) are removed from commands. pi keeps them for its model requests, so keys
   never reach the sandbox.
 - **The gate: what needs your keys.** In the sandbox, `git`, `gh`, `gpg` and `ssh-keygen` are small
