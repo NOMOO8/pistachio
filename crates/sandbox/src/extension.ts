@@ -29,10 +29,10 @@
 // The rules are read again whenever the settings change, so changes apply to the next tool call.
 // Pistachio writes this file on start; edits here are overwritten.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, statSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, readlinkSync, realpathSync, statSync, unlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { Type } from "typebox";
 
 // What the user wrote for the model in place of a tool's own text (Settings → Tools).
@@ -91,23 +91,42 @@ function quote(text: string): string {
   return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
-// A tool's path as the kernel sees it: `@` and `~` handled, relative to `cwd`, links resolved
-// for the part that exists.
+// `path` from the resolved folder `base`, one part at a time, with links resolved, also those to
+// what doesn't exist yet: writing to one makes the file where it leads (`paths::resolve`).
+function follow(base: string, path: string, links = { left: 40 }): string {
+  for (const part of path.split(WINDOWS ? /[\\/]/ : "/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      base = dirname(base);
+      continue;
+    }
+    const next = join(base, part);
+    try {
+      base = realpathSync(next);
+      continue;
+    } catch {}
+    let target: string | undefined;
+    try {
+      if (links.left-- > 0) target = readlinkSync(next);
+    } catch {}
+    if (target === undefined) base = next;
+    else if (isAbsolute(target)) base = follow(parse(target).root, target.slice(parse(target).root.length), links);
+    else base = follow(base, target, links);
+  }
+  return base;
+}
+
+// A tool's path as the kernel sees it: `@` and `~` handled, relative to `cwd`, links resolved.
 function realPath(path: string, cwd: string): string {
   let p = path.trim().replace(/^@/, "");
   if (p === "~") p = homedir();
   else if (p.startsWith("~/") || (WINDOWS && p.startsWith("~\\"))) p = join(homedir(), p.slice(2));
   p = isAbsolute(p) ? resolve(p) : resolve(cwd, p);
-  const rest: string[] = [];
-  for (;;) {
-    try {
-      return join(realpathSync(p), ...rest.reverse());
-    } catch {
-      const parent = dirname(p);
-      if (parent === p) return join(p, ...rest.reverse());
-      rest.push(basename(p));
-      p = parent;
-    }
+  try {
+    return realpathSync(p);
+  } catch {
+    const { root } = parse(p);
+    return follow(root, p.slice(root.length));
   }
 }
 
@@ -229,10 +248,10 @@ const DENY = "Don't allow";
 function startGate(project: () => string, ui: () => any): string | undefined {
   // The wrappers talk to a Unix socket, which Windows' sandbox has no way to reach yet.
   if (WINDOWS) return undefined;
-  // A socket's path has room for about 100 bytes (104 on macOS); a short folder of this user's
-  // otherwise.
+  // A socket's path has room for about 100 bytes (104 on macOS); otherwise a short folder in the
+  // home folder, not in /tmp: commands may write there, and answer in the user's place.
   let dir = join(DIR!, "gate");
-  if (Buffer.byteLength(join(dir, `${process.pid}.sock`)) > 100) dir = join("/tmp", `pistachio-gate-${process.getuid?.() ?? "user"}`);
+  if (Buffer.byteLength(join(dir, `${process.pid}.sock`)) > 100) dir = join(homedir(), ".pistachio-gate");
   const path = join(dir, `${process.pid}.sock`);
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });

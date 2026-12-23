@@ -60,7 +60,7 @@ fn open(
         cx.set_global(UiState::default());
         assert_eq!(UiState::path(), None);
         crate::pi::search_server::init(cx);
-        crate::stt::init(cx);
+        crate::stt::models::init_for_tests(&[], cx);
         crate::naming::init(cx);
         let hosts = cx.new(|_| Hosts::for_tests(hosts));
         cx.set_global(HostsHandle(hosts));
@@ -541,4 +541,60 @@ fn a_new_project_offers_a_session_and_a_chat(cx: &mut TestAppContext) {
         this.new_in_project(id.clone(), Mode::Chat, window, cx);
     });
     assert!(cx.read(|cx| window.read(cx).welcome_project.is_none()));
+}
+
+/// After "What's new" come the models it replaces: only those that are here, and once.
+#[gpui_kit::test]
+#[allow(clippy::unused_async)]
+async fn replaced_models_are_offered_after_whats_new(cx: &mut TestAppContext) {
+    use super::update_prompt::Prompt;
+    use crate::stt::models::models;
+
+    let (window, cx) = open(fake_pi(), Vec::new(), cx);
+    let whats_new = |cx: &mut VisualTestContext| {
+        act(&window, cx, |this, window, cx| {
+            let prompt = Prompt::WhatsNew {
+                version: "2".into(),
+                from: "1".into(),
+                notes: Vec::new(),
+            };
+            this.show_prompt(prompt, window, cx);
+            this.dismiss_update_prompt(cx);
+        });
+    };
+    let offered = |cx: &VisualTestContext| {
+        cx.read(|cx| match &window.read(cx).update_prompt {
+            Some(Prompt::Replace { models }) => models.iter().map(|model| model.old).collect(),
+            Some(_) => vec!["another card"],
+            None => Vec::new(),
+        })
+    };
+    // Nothing that is replaced is here.
+    whats_new(cx);
+    assert_eq!(offered(cx), [] as [&str; 0]);
+
+    let install = |id, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            models(cx).update(cx, |models, cx| {
+                models.set_installed(id);
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+    };
+    install("parakeet-v3", cx);
+    whats_new(cx);
+    assert_eq!(offered(cx), ["parakeet-v3"]);
+    // The new one is there: nothing is left to do.
+    install("parakeet-ultra", cx);
+    assert_eq!(offered(cx), [] as [&str; 0]);
+
+    cx.update(|_, cx| crate::stt::models::init_for_tests(&["parakeet-v3"], cx));
+    whats_new(cx);
+    assert_eq!(offered(cx), ["parakeet-v3"]);
+    act(&window, cx, |this, _, cx| this.dismiss_update_prompt(cx));
+    assert_eq!(offered(cx), [] as [&str; 0]);
+    // "Not now" is remembered.
+    whats_new(cx);
+    assert_eq!(offered(cx), [] as [&str; 0]);
 }

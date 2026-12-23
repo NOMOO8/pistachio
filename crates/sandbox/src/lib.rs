@@ -24,6 +24,7 @@ pub mod help;
 pub mod landlock;
 pub mod monitor;
 pub mod note;
+pub mod outside;
 pub mod paths;
 pub mod policy;
 pub mod proxy;

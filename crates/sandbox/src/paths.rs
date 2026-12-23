@@ -35,27 +35,42 @@ pub fn tilde(path: &Path) -> String {
 }
 
 /// `path` with every link resolved, as the kernel checks it: the part that exists is
-/// canonicalized and the rest appended (without `.` and `..`). A relative path stays relative.
+/// canonicalized and the rest appended (without `.` and `..`). A link to what doesn't exist yet
+/// is followed too: writing to it makes the file there. A relative path stays relative.
 pub fn resolve(path: &Path) -> PathBuf {
     let path = lexical(path);
-    let mut existing = path.clone();
-    let mut rest = Vec::new();
-    loop {
-        if let Ok(real) = existing.canonicalize() {
-            let mut resolved = plain(real);
-            for part in rest.iter().rev() {
-                resolved.push(part);
+    match path.canonicalize() {
+        Ok(real) => plain(real),
+        Err(_) => follow(PathBuf::new(), &path, &mut 40),
+    }
+}
+
+/// `path` from the resolved folder `base`, one part at a time, through at most `links` links to
+/// what doesn't exist.
+fn follow(mut base: PathBuf, path: &Path, links: &mut u32) -> PathBuf {
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                base.pop();
             }
-            return resolved;
-        }
-        match (existing.file_name(), existing.parent()) {
-            (Some(name), Some(parent)) => {
-                rest.push(name.to_owned());
-                existing = parent.to_path_buf();
+            Component::Normal(name) => {
+                let next = base.join(name);
+                base = if let Ok(real) = next.canonicalize() {
+                    plain(real)
+                } else if *links > 0
+                    && let Ok(target) = next.read_link()
+                {
+                    *links -= 1;
+                    follow(base, &target, links)
+                } else {
+                    next
+                };
             }
-            _ => return path,
+            root => base.push(root),
         }
     }
+    base
 }
 
 /// A canonical path on Windows without its `\\?\` prefix (`\\?\C:\x` is `C:\x`, `\\?\UNC\s\x`
@@ -135,6 +150,24 @@ mod tests {
                 resolve(&dir.path().join("link/new/file.txt")),
                 real.join("target/new/file.txt")
             );
+        }
+        // A link to what isn't there yet: writing to it would make the file at its target.
+        #[cfg(unix)]
+        {
+            let link = |to: &str, name: &str| {
+                std::os::unix::fs::symlink(to, real.join(name)).expect("symlink");
+            };
+            link("target/later.txt", "dangling");
+            link("dangling", "twice");
+            link("../outside/x", "target/up");
+            link("loop", "loop");
+            assert_eq!(
+                resolve(&real.join("dangling")),
+                real.join("target/later.txt")
+            );
+            assert_eq!(resolve(&real.join("twice")), real.join("target/later.txt"));
+            assert_eq!(resolve(&real.join("link/up/y")), real.join("outside/x/y"));
+            assert_eq!(resolve(&real.join("loop")), real.join("loop"));
         }
         assert_eq!(
             resolve(&dir.path().join("missing/../target")),

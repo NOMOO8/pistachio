@@ -131,6 +131,11 @@ fn through_gate(tool: &str, args: &[String], socket: &Path) -> Option<i32> {
         line.push('\n');
         stream.write_all(line.as_bytes()).ok()?;
         let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+        // ssh-keygen's signature goes to a file, written here, in the sandbox.
+        let signature_file = (tool == "ssh-keygen")
+            .then(|| super::sign::signature_file(args))
+            .flatten();
+        let mut signature = String::new();
         for line in BufReader::new(stream).lines() {
             let Ok(line) = line else { break };
             let Ok(frame) = serde_json::from_str::<serde_json::Value>(&line) else {
@@ -140,6 +145,10 @@ fn through_gate(tool: &str, args: &[String], socket: &Path) -> Option<i32> {
                 return None;
             }
             if let Some(text) = frame["stdout"].as_str() {
+                if signature_file.is_some() {
+                    signature.push_str(text);
+                    continue;
+                }
                 let _ = out.write_all(text.as_bytes());
                 let _ = out.flush();
             }
@@ -148,6 +157,13 @@ fn through_gate(tool: &str, args: &[String], socket: &Path) -> Option<i32> {
                 let _ = err.flush();
             }
             if let Some(code) = frame["exit"].as_i64() {
+                if code == 0
+                    && let Some(file) = &signature_file
+                    && let Err(error) = std::fs::write(file, &signature)
+                {
+                    let _ = writeln!(err, "{file}: {error}");
+                    return Some(1);
+                }
                 return Some(i32::try_from(code).unwrap_or(1));
             }
         }

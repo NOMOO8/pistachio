@@ -28,6 +28,9 @@ pub struct UiState {
     /// Whether this computer was scanned on Settings → Image generation: how each model fits it
     /// shows from then on.
     pub image_scan_shown: bool,
+    /// The retired models (their ids) that were kept when asked whether to replace them, so it is
+    /// asked once.
+    pub replacements_asked: BTreeSet<String>,
     /// State this version doesn't know (a newer one wrote it), kept for the next save.
     #[serde(flatten)]
     pub unknown: serde_json::Map<String, serde_json::Value>,

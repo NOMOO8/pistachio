@@ -46,8 +46,10 @@ fn gpg(request: &Request) -> Result<Option<Plan>, String> {
     }))
 }
 
-/// git's call: `ssh-keygen -Y sign -n git -f <key> [-U] <file>`; the signature goes next to the
-/// file, which is in a temporary folder.
+/// git's call: `ssh-keygen -Y sign -n git -f <key> [-U] <file>`, the file in a temporary folder.
+/// Outside, the program gets what to sign on standard input and prints the signature; the wrapper
+/// writes it next to the file, in the sandbox ([`signature_file`]): the folder is the command's,
+/// and a link in it could lead anywhere.
 fn ssh(request: &Request) -> Result<Option<Plan>, String> {
     let args = &request.args;
     if !args
@@ -101,6 +103,11 @@ fn ssh(request: &Request) -> Result<Option<Plan>, String> {
         crate::paths::tilde(&key_path)
     };
     let program = user_setting("gpg.ssh.program").unwrap_or_else(|| "ssh-keygen".to_owned());
+    let mut call = vec!["-Y", "sign", "-n", "git", "-f", &key];
+    if args.iter().any(|arg| arg == "-U") {
+        call.push("-U");
+    }
+    let call = call.into_iter().map(str::to_owned).collect();
     Ok(Some(Plan {
         title: format!("Sign {what} with the SSH key {shown_key}"),
         details: Vec::new(),
@@ -109,14 +116,19 @@ fn ssh(request: &Request) -> Result<Option<Plan>, String> {
         target: shown_key,
         rememberable: true,
         program,
-        args: args.clone(),
+        args: call,
         cwd: request.cwd.clone(),
-        stdin: None,
+        stdin: Some(payload),
         accounts: Vec::new(),
         account: None,
         job: None,
         after: None,
     }))
+}
+
+/// Where git looks for the signature of its `ssh-keygen -Y sign … <file>`.
+pub fn signature_file(args: &[String]) -> Option<String> {
+    args.last().map(|file| format!("{file}.sig"))
 }
 
 /// "the commit Fix the parser" or "the tag v1.2", from git's object text; anything else is
@@ -164,7 +176,7 @@ fn in_temp(path: &Path) -> bool {
 
 /// The user's own git setting (never the repository's).
 fn user_setting(key: &str) -> Option<String> {
-    let output = std::process::Command::new("git")
+    let output = crate::outside::command("git")
         .args(["config", "--global", "--get", key])
         .env_remove("GIT_DIR")
         .output()
@@ -223,6 +235,44 @@ mod tests {
         );
     }
 
+    /// ssh-keygen signs standard input the way it signs a file.
+    #[test]
+    #[cfg(unix)]
+    fn ssh_keygen_prints_the_signature() {
+        use std::io::Write as _;
+        use std::process::{Command, Stdio};
+        let dir = tempfile::tempdir().expect("temp dir");
+        let key = dir.path().join("key");
+        let made = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+            .arg(&key)
+            .status()
+            .expect("ssh-keygen");
+        assert!(made.success());
+        let file = dir.path().join("commit");
+        std::fs::write(&file, COMMIT).expect("write");
+        let args = ["-Y", "sign", "-n", "git", "-f"].map(str::to_owned);
+        let mut args = args.to_vec();
+        args.extend([&key, &file].map(|path| path.to_string_lossy().into_owned()));
+        let list: Vec<&str> = args.iter().map(String::as_str).collect();
+        let plan = ssh(&request("ssh-keygen", &list, None)).unwrap().unwrap();
+        let mut child = Command::new("ssh-keygen")
+            .args(&plan.args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("ssh-keygen");
+        let mut stdin = child.stdin.take().expect("stdin");
+        stdin
+            .write_all(plan.stdin.unwrap_or_default().as_bytes())
+            .expect("write");
+        drop(stdin);
+        let output = child.wait_with_output().expect("output");
+        let signature = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(signature.starts_with("-----BEGIN SSH SIGNATURE-----"));
+        assert!(!dir.path().join("commit.sig").exists());
+    }
+
     #[test]
     fn ssh_signing_only_for_git_in_a_temporary_file() {
         let temp = std::env::temp_dir().join(format!("pistachio-sign-test-{}", std::process::id()));
@@ -245,6 +295,13 @@ mod tests {
         assert_eq!(
             plan.title,
             "Sign the commit \u{201c}Fix the parser\u{201d} with the SSH key ssh-ed25519 …abcdefgh"
+        );
+        // The file, in a folder of the command's, is left to the wrapper.
+        assert_eq!(plan.args.last().map(String::as_str), Some("-U"));
+        assert_eq!(plan.stdin.as_deref(), Some(COMMIT));
+        assert_eq!(
+            signature_file(&args.map(str::to_owned)),
+            Some(format!("{}.sig", file.display()))
         );
         let other = [
             "-Y",

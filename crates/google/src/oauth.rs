@@ -192,6 +192,19 @@ impl SignIn {
             respond(&mut stream, "404 Not Found", "");
             return None;
         }
+        // Not this sign-in's answer (another page on this computer can send the browser here):
+        // ignored, so that it can't end the sign-in.
+        if !url
+            .query_pairs()
+            .any(|(key, value)| key == "state" && value == self.state)
+        {
+            let page = page(
+                "Not Pistachio's sign-in",
+                "This page isn't from Google's sign-in.",
+            );
+            respond(&mut stream, "400 Bad Request", &page);
+            return None;
+        }
         let result = redirect_result(&url, &self.state);
         // Drive left out (an older consent page's checkbox): ask again rather than finish a
         // sign-in that can't share anything.
@@ -581,6 +594,9 @@ mod tests {
         let state = get("state");
         let browser = std::thread::spawn(move || {
             let favicon = browse(port, "/favicon.ico");
+            // Another page than Google's, guessing the port: it doesn't end the sign-in.
+            let forged = browse(port, "/?state=guess&error=access_denied");
+            assert!(forged.starts_with("HTTP/1.1 400"));
             let drive = "https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive";
             let page = browse(
                 port,

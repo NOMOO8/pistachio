@@ -267,3 +267,49 @@ fn status_does_not_take_index_lock() {
     assert_eq!(s.files.len(), 1);
     assert!(repo.path(".git/index.lock").exists());
 }
+
+/// The agent may write a repository's settings from its sandbox; the app's git, outside it, must
+/// not start the programs they name.
+#[cfg(unix)]
+#[test]
+fn programs_the_repository_names_are_not_started() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let repo = TestRepo::with_commit(&[
+        ("a.txt", "one\n"),
+        (".gitattributes", "*.txt filter=own diff=own\n"),
+    ]);
+    let started = repo.path(".git/started");
+    let program = repo.path(".git/program");
+    std::fs::write(
+        &program,
+        format!("#!/bin/sh\necho x >> '{}'\ncat\n", started.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let program = program.to_string_lossy().into_owned();
+    for key in [
+        "core.fsmonitor",
+        "filter.own.clean",
+        "filter.own.smudge",
+        "diff.own.textconv",
+        "diff.own.command",
+        "diff.external",
+    ] {
+        repo.git(&["config", key, &program]);
+    }
+    repo.git(&["config", "filter.own.required", "true"]);
+    repo.write("a.txt", "two\n");
+
+    let s = status(&repo);
+    assert_eq!(change(&s, "a.txt").additions, Some(1));
+    let diff = git::file_diff(&repo.root, Path::new("a.txt")).unwrap();
+    assert!(diff.contains("+two"), "{diff}");
+    let all = git::full_diff(&repo.root, 100_000).unwrap();
+    assert!(all.contains("+two"), "{all}");
+    assert!(!started.exists());
+
+    // Plain git does start them: the settings above are ones that work.
+    repo.git(&["status"]);
+    assert!(started.exists());
+}

@@ -65,6 +65,7 @@ pub fn status_at(loc: &Location, cwd: &Path) -> Result<Option<RepoStatus>, Works
             "-z",
             "--find-renames",
             "--no-ext-diff",
+            "--no-textconv",
             "--ignore-submodules=dirty",
             base.as_str(),
         ],

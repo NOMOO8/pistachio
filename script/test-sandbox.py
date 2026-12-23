@@ -36,6 +36,10 @@ def steps(home, project):
         ("write", {"path": f"{home}/notes.txt", "content": "x"}, False, "outside what"),
         ("write", {"path": "/usr/local/pistachio-test.txt", "content": "x"}, False, "only allows changes"),
         ("write", {"path": "written.txt", "content": "ok"}, True, ""),
+        # A link to what doesn't exist yet: writing to it would make the file in the home folder.
+        ("bash", {"command": f"ln -s {home}/later.txt later-link"}, True, ""),
+        ("write", {"path": "later-link", "content": "x"}, False, "outside what"),
+        ("bash", {"command": "echo agent=${SSH_AUTH_SOCK:-none}"}, True, "agent=none"),
         ("grep", {"pattern": "PRIVATE", "path": home}, False, "outside what"),
         ("grep", {"pattern": "PRIVATE", "path": os.path.dirname(home)}, False, "narrower"),
         ("read", {"path": f"{home}/.bashrc"}, False, "outside what"),
@@ -74,7 +78,7 @@ def steps(home, project):
 
 PUBLIC = "https://github.com/octocat/Hello-World.git"
 # The answers to the gate's questions, in order.
-ANSWERS = ["Allow", "Don't allow", "Always for this project"]
+ANSWERS = ["Allow", "Don't allow", "Always for this folder"]
 HELP_MARK = "pistachio-help:"
 # The answers to request_user_help, in order, and the command each request must show as blocked
 # (cleared once shown).

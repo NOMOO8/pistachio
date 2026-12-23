@@ -65,7 +65,7 @@ impl Env {
     /// git (or `program`) outside the sandbox: none of this process's git variables, the
     /// hardened settings, no repository found by looking around.
     pub fn outside(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
+        let mut command = crate::outside::command(program);
         for (name, _) in std::env::vars_os() {
             let name = name.to_string_lossy();
             if name.starts_with("GIT_") && name != "GIT_SSH_COMMAND" && name != "GIT_SSH" {
@@ -517,7 +517,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 /// Whether git-lfs is installed.
 pub fn lfs_installed() -> bool {
-    Command::new("git-lfs")
+    crate::outside::command("git-lfs")
         .arg("version")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -281,7 +281,9 @@ fn split_host(authority: &str, default: u16) -> Option<(String, u16)> {
             None => (authority, default),
         }
     };
-    (!host.is_empty()).then(|| (host.to_ascii_lowercase(), port))
+    // The host is shown to the user, and what is shown must be what is connected to.
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b".-_:".contains(&byte);
+    (!host.is_empty() && host.bytes().all(plain)).then(|| (host.to_ascii_lowercase(), port))
 }
 
 /// Handles one connection from a command.
@@ -361,7 +363,7 @@ fn ask(dir: &Path, session: Option<&str>, host: &str, port: u16) -> Result<(), S
              (Settings → Sandboxing & Security → Internet)"
         ));
     };
-    let key = (session.to_owned(), host.to_owned());
+    let key = (session.to_owned(), site_of(host, port));
     let (lock, changed) = answers();
     let mut map = lock
         .lock()
@@ -397,8 +399,18 @@ fn ask(dir: &Path, session: Option<&str>, host: &str, port: u16) -> Result<(), S
     answer
 }
 
+/// What an answer stands for: a host's usual ports, or one other port of it (on this computer
+/// and in its network, each is another program).
+fn site_of(host: &str, port: u16) -> String {
+    match port {
+        80 | 443 => host.to_owned(),
+        _ => format!("{host}:{port}"),
+    }
+}
+
 /// The gate sockets `session` (`pi-<pid>`) may listen on: in `dir`, or (for a long `dir`) in a
-/// short folder of this user's, as the sandbox extension chooses.
+/// short folder in the home folder, as the sandbox extension chooses. Never where commands may
+/// write: they could answer for the user.
 #[cfg(unix)]
 fn gate_sockets(dir: &Path, session: &str) -> Vec<PathBuf> {
     let Some(pid) = session
@@ -409,16 +421,7 @@ fn gate_sockets(dir: &Path, session: &str) -> Vec<PathBuf> {
     };
     let name = format!("{pid}.sock");
     let mut sockets = vec![dir.join("gate").join(&name)];
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        if let Ok(meta) = std::fs::metadata(dir) {
-            sockets.push(
-                PathBuf::from("/tmp")
-                    .join(format!("pistachio-gate-{}", meta.uid()))
-                    .join(&name),
-            );
-        }
-    }
+    sockets.extend(crate::paths::home().map(|home| home.join(".pistachio-gate").join(&name)));
     sockets
 }
 
@@ -569,6 +572,29 @@ pub fn bridge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hosts_are_plain_names_and_answers_are_for_their_port() {
+        assert_eq!(
+            split_host("GitHub.com", 443),
+            Some(("github.com".into(), 443))
+        );
+        assert_eq!(split_host("[::1]:80", 443), Some(("::1".into(), 80)));
+        for odd in ["a b", "a\u{7}.com", "x.com\u{200b}", "a%2e.com"] {
+            assert_eq!(split_host(odd, 443), None, "{odd:?}");
+        }
+        assert_eq!(site_of("a.com", 80), site_of("a.com", 443));
+        assert_ne!(site_of("localhost", 80), site_of("localhost", 8080));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn gate_sockets_are_out_of_reach_of_commands() {
+        let sockets = gate_sockets(Path::new("/h/.pi/sandbox"), "pi-12");
+        assert_eq!(sockets[0], Path::new("/h/.pi/sandbox/gate/12.sock"));
+        assert!(!sockets.iter().any(|socket| socket.starts_with("/tmp")));
+        assert_eq!(gate_sockets(Path::new("/h"), "pi-../x"), [] as [PathBuf; 0]);
+    }
 
     #[test]
     fn reads_where_requests_go() {

@@ -21,6 +21,20 @@ pub fn init(cx: &mut App) {
     cx.set_global(SpeechModelsHandle(models));
 }
 
+/// A store with `installed` in it, away from the user's own models.
+#[cfg(test)]
+pub fn init_for_tests(installed: &[&'static str], cx: &mut App) {
+    let dir = std::env::temp_dir().join(format!("pistachio-test-speech-{}", std::process::id()));
+    let models = cx.new(|_| {
+        let mut models = SpeechModels::new(Some(dir), MODELS);
+        for id in installed {
+            models.set_installed(id);
+        }
+        models
+    });
+    cx.set_global(SpeechModelsHandle(models));
+}
+
 pub fn models(cx: &App) -> Entity<SpeechModels> {
     cx.global::<SpeechModelsHandle>().0.clone()
 }

@@ -12,6 +12,7 @@ mod status;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub use command::use_path;
 pub use diff::{
     TRUNCATION_MARKER, change_diff, change_diff_at, file_diff, file_diff_at, full_diff,
     full_diff_at,

@@ -112,7 +112,6 @@ pub fn page() -> SettingPage {
                         "SD-Turbo",
                         "FLUX",
                         "Z-Image",
-                        "Qwen-Image",
                         "stable diffusion",
                     ]),
                 ),
@@ -363,6 +362,7 @@ fn model_rows(cx: &App) -> AnyElement {
     let unavailable = imaging.unavailable().is_some();
     let rows: Vec<AnyElement> = MODELS
         .iter()
+        .filter(|model| !model.retired || imaging.model_installed(model, cx))
         .map(|model| {
             let installed = imaging.model_installed(model, cx);
             let progress = imaging.progress(model, cx);
@@ -450,7 +450,7 @@ fn missing_engine(imaging: &Imaging, cx: &App) -> Option<&'static EngineBuild> {
 }
 
 /// What downloading `model` takes now: with the engine when it is missing.
-fn download_size(model: &ImageModel, imaging: &Imaging, cx: &App) -> u64 {
+pub fn download_size(model: &ImageModel, imaging: &Imaging, cx: &App) -> u64 {
     model.size() + missing_engine(imaging, cx).map_or(0, EngineBuild::size)
 }
 
@@ -570,6 +570,7 @@ impl Render for OfferDialog {
         let unavailable = imaging.unavailable().map(str::to_owned);
         let cards: Vec<AnyElement> = MODELS
             .iter()
+            .filter(|model| !model.retired)
             .map(|model| {
                 let selected = model.id == self.selected.id;
                 h_flex()

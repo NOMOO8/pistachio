@@ -99,9 +99,17 @@ one with **+**.
 
 Always hidden, also inside an allowed folder: `~/.ssh`, `~/.aws`, `~/.azure`,
 `~/.config/gcloud`, `~/.gnupg`, `~/.config/gh`, `~/.docker/config.json`, `~/.kube`, `~/.netrc`,
-`~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, password stores, keychains and pi's `auth.json`.
+`~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, the saved logins of cargo, gem and Hugging Face,
+password stores, keychains and pi's `auth.json`.
 Environment variables that hold keys and tokens (names ending in `_API_KEY`, `_TOKEN`,
 `_SECRET`, …) are removed from commands. pi keeps them for its model requests.
+
+Commands also can't reach programs that would act for them outside the sandbox: the SSH agent,
+Docker and Podman, your own `tmux` and `screen` sessions, and on Linux your desktop's services. So
+`docker` doesn't work in a sandboxed session. To allow it, add its socket to **Allowed folders**
+(`/var/run/docker.sock`, or the one `docker context ls` shows); a container can then read and
+change any of your files. On macOS, `open` and AppleScript can't start or control apps either.
+Landlock can't close off sockets; bubblewrap and Seatbelt do.
 
 ## Internet
 
@@ -174,6 +182,13 @@ remote, per folder, out of the sandbox's reach. Fetches, pulls, clones and LFS d
 through that copy, and pushes go out from it, with hooks off. So nothing the agent writes into its
 repository's settings can run a program with your keys. If the repository changes while you're
 asked, the command doesn't run. `gh pr create` needs `--title` and `--body` (or `--body-file`).
+`gh` runs without options that open a browser or an editor or read other files (`--web`,
+`--editor`, `--attach`), and for one repository at a time: the one the question names.
+
+What Pistachio runs outside the sandbox (git, `gh`, `gpg`, `ssh-keygen`) is not looked for in
+folders commands may change, such as `~/.cargo/bin`. The git behind the changes panel starts no
+program that the repository's settings name, except filters from your own settings, such as
+git-lfs.
 
 **Allowed with your keys** lists what you allowed with "Always", per folder,
 each removable.

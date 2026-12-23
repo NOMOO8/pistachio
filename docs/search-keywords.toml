@@ -24,7 +24,7 @@
 "general.html#searching-settings" = ["find a setting", "search settings"]
 "general.html#settings-general" = ["preferences", "options", "dark mode", "light mode", "theme", "colors", "font size", "zoom", "bigger text", "appearance", "startup"]
 "general.html#finding-pi" = ["pi not found", "missing pi", "install pi", "pi path", "Node.js", "npm"]
-"general.html#updates" = ["upgrade", "new version", "latest release", "changelog", "what's new"]
+"general.html#updates" = ["upgrade", "new version", "latest release", "changelog", "what's new", "replace model", "better model"]
 "general.html#crash-reports" = ["crashed", "bug", "report a problem", "GitHub issue", "quit unexpectedly", "froze", "not responding", "force quit", "segfault"]
 "general.html#log-file" = ["logs", "debug", "errors", "troubleshooting", "diagnostics", "something went wrong"]
 "general.html#keyboard-shortcuts" = ["hotkeys", "keys", "key bindings", "new chat", "stop", "cancel", "interrupt"]

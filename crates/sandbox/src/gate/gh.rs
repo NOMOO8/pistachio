@@ -23,75 +23,401 @@ const BRANCH_SELECTED: &[&str] = &[
     "view", "checks", "diff", "merge", "ready", "edit", "close", "reopen", "comment", "review",
 ];
 
-/// gh's options that take a value (the rest stand alone), for finding what is named.
-const VALUED: &[&str] = &[
-    "-b",
-    "--body",
-    "-t",
-    "--title",
-    "-F",
-    "--body-file",
-    "-B",
-    "--base",
-    "-H",
-    "--head",
-    "-l",
-    "--label",
-    "--add-label",
-    "--remove-label",
-    "-a",
-    "--assignee",
-    "--add-assignee",
-    "--remove-assignee",
-    "-m",
-    "--milestone",
-    "-r",
-    "--reviewer",
-    "--add-reviewer",
-    "--remove-reviewer",
-    "-p",
-    "--project",
-    "--add-project",
-    "--remove-project",
-    "-R",
-    "--repo",
-    "--json",
-    "-q",
-    "--jq",
-    "-T",
-    "--template",
-    "--subject",
-    "--match-head-commit",
-    "-A",
-    "--author-email",
-    "-S",
-    "--search",
-    "-s",
-    "--state",
-    "-L",
-    "--limit",
-    "--color",
-    "-i",
-    "--interval",
-    "--recover",
+/// The options of each command the gate passes on: `name`, `name/s` with its short form, `name=`
+/// with a value. Left out is what opens a browser or an editor (`--web`, `--editor`), fills in
+/// from the repository (`--fill`) or reads files of its own (`--attach`, `--recover`).
+fn options_of(group: &str, command: &str) -> &'static str {
+    match (group, command) {
+        ("pr" | "issue", "view") => "comments/c jq/q= json= template/t=",
+        ("pr", "list") => {
+            "app= assignee/a= author/A= base/B= draft/d head/H= jq/q= json= label/l= limit/L= \
+             search/S= state/s= template/t="
+        }
+        ("pr", "status") => "conflict-status/c jq/q= json= template/t=",
+        ("pr", "checks") => "fail-fast interval/i= jq/q= json= required template/t= watch",
+        ("pr", "diff") => "color= exclude/e= name-only patch",
+        ("pr", "create") => {
+            "assignee/a= base/B= body/b= body-file/F= draft/d dry-run head/H= label/l= \
+             milestone/m= no-maintainer-edit project/p= reviewer/r= title/t="
+        }
+        ("pr" | "issue", "comment") => {
+            "body/b= body-file/F= create-if-none delete-last edit-last yes"
+        }
+        ("pr", "edit") => {
+            "add-assignee= add-label= add-project= add-reviewer= base/B= body/b= body-file/F= \
+             milestone/m= remove-assignee= remove-label= remove-milestone remove-project= \
+             remove-reviewer= title/t="
+        }
+        ("pr", "ready") => "undo",
+        ("pr", "close") => "comment/c= delete-branch/d",
+        ("pr" | "issue", "reopen") => "comment/c=",
+        ("pr", "merge") => {
+            "admin author-email/A= auto body/b= body-file/F= delete-branch/d disable-auto \
+             match-head-commit= merge/m rebase/r squash/s subject/t="
+        }
+        ("pr", "review") => "approve/a body/b= body-file/F= comment/c request-changes/r",
+        ("issue", "list") => {
+            "app= assignee/a= author/A= jq/q= json= label/l= limit/L= mention= milestone/m= \
+             search/S= state/s= template/t= type="
+        }
+        ("issue", "status") => "jq/q= json= template/t=",
+        ("issue", "create") => {
+            "assignee/a= blocked-by= blocking= body/b= body-file/F= label/l= milestone/m= parent= \
+             project/p= title/t= type="
+        }
+        ("issue", "edit") => {
+            "add-assignee= add-blocked-by= add-blocking= add-label= add-project= add-sub-issue= \
+             body/b= body-file/F= milestone/m= parent= remove-assignee= remove-blocked-by= \
+             remove-blocking= remove-label= remove-milestone remove-parent remove-project= \
+             remove-sub-issue= remove-type title/t= type="
+        }
+        ("issue", "close") => "comment/c= duplicate-of= reason/r=",
+        ("run", "list") => {
+            "all/a branch/b= commit/c= created= event/e= jq/q= json= limit/L= status/s= \
+             template/t= user/u= workflow/w="
+        }
+        ("run", "view") => {
+            "attempt/a= exit-status job/j= jq/q= json= log log-failed template/t= verbose/v"
+        }
+        ("run", "watch") => "compact exit-status interval/i=",
+        ("run", "rerun") => "debug/d failed job/j=",
+        ("run", "cancel") => "force",
+        ("repo", "view") => "branch/b= jq/q= json= template/t=",
+        ("repo", "create") => {
+            "add-readme description/d= disable-issues disable-wiki gitignore/g= homepage/h= \
+             include-all-branches internal license/l= private public remote/r= source/s= team/t= \
+             template/p="
+        }
+        ("repo", "delete") => "yes",
+        ("release", "list") => {
+            "exclude-drafts exclude-pre-releases jq/q= json= limit/L= order/O= template/t="
+        }
+        ("release", "view") => "jq/q= json= template/t=",
+        ("workflow", "list") => "all/a jq/q= json= limit/L= template/t=",
+        ("workflow", "view") => "ref/r= yaml/y",
+        ("workflow", "run") => "field/F= raw-field/f= ref/r=",
+        ("label", "list") => "jq/q= json= limit/L= order= search/S= sort= template/t=",
+        _ => "",
+    }
+}
+
+/// Options that name other issues and pull requests, which may be links.
+const LINKS: &[&str] = &[
+    "parent",
+    "blocked-by",
+    "blocking",
+    "duplicate-of",
+    "add-blocked-by",
+    "add-blocking",
+    "add-sub-issue",
+    "remove-blocked-by",
+    "remove-blocking",
+    "remove-sub-issue",
 ];
 
-/// Whether `args` name something after `gh <group> <command>` (a number, URL or branch).
-fn names_one(args: &[String]) -> bool {
-    let mut iter = args.iter().skip_while(|arg| arg.starts_with('-')).skip(2);
-    while let Some(arg) = iter.next() {
-        if arg == "--" {
-            return iter.next().is_some();
-        }
-        if arg.starts_with('-') {
-            if VALUED.contains(&arg.as_str()) {
-                iter.next();
+/// A `gh` command as gh reads it, with every option by its long name. What runs is written from
+/// this ([`Call::args`]), so gh can't read the arguments another way than the gate did.
+#[derive(Debug, Clone)]
+struct Call {
+    group: String,
+    command: String,
+    /// What comes after the command, besides options: a number, link, branch or name.
+    words: Vec<String>,
+    /// The options and their values.
+    options: Vec<(String, Option<String>)>,
+    /// The repositories given with `-R`.
+    repos: Vec<String>,
+}
+
+impl Call {
+    /// Reads `args`, or says why the gate doesn't run them.
+    fn read(args: &[String]) -> Result<Self, String> {
+        let mut call = Self {
+            group: String::new(),
+            command: String::new(),
+            words: Vec::new(),
+            options: Vec::new(),
+            repos: Vec::new(),
+        };
+        let mut iter = args.iter();
+        while let Some(arg) = iter.next() {
+            if let Some(long) = arg.strip_prefix("--").filter(|long| !long.is_empty()) {
+                let (name, inline) = match long.split_once('=') {
+                    Some((name, value)) => (name, Some(value.to_owned())),
+                    None => (long, None),
+                };
+                let Some((name, _, valued)) = call.option(|long, _| long == name) else {
+                    return Err(call.refused(&format!("--{name}")));
+                };
+                let value = match inline {
+                    None if valued => iter.next().cloned(),
+                    inline => inline,
+                };
+                call.push(name, valued, value)?;
+            } else if let Some(cluster) = arg.strip_prefix('-').filter(|rest| !rest.is_empty()) {
+                // `-dF file`, `-L5`, `-t=x`: flags, then one with a value takes the rest.
+                let mut rest = cluster;
+                while let Some(letter) = rest.chars().next() {
+                    rest = &rest[letter.len_utf8()..];
+                    let Some((name, _, valued)) = call.option(|_, short| short == Some(letter))
+                    else {
+                        return Err(call.refused(&format!("-{letter}")));
+                    };
+                    let value = if !valued {
+                        None
+                    } else if rest.is_empty() {
+                        iter.next().cloned()
+                    } else {
+                        Some(rest.strip_prefix('=').unwrap_or(rest).to_owned())
+                    };
+                    call.push(name, valued, value)?;
+                    if valued {
+                        break;
+                    }
+                }
+            } else if arg.starts_with('-') {
+                return Err(call.refused(arg));
+            } else if call.group.is_empty() {
+                call.group.clone_from(arg);
+            } else if call.command.is_empty() {
+                call.command.clone_from(arg);
+                if class_of(&call.group, &call.command).is_none() {
+                    return Err(format!(
+                        "Pistachio doesn't run `gh {} {}` outside the sandbox. It runs reading and \
+                         changing pull requests, issues, runs and releases, creating or deleting a \
+                         repository, and `gh auth status` (the accounts and git identity); ask the \
+                         user for anything else.",
+                        call.group, call.command
+                    ));
+                }
+            } else {
+                call.words.push(arg.clone());
             }
-            continue;
         }
-        return true;
+        if call.command.is_empty() {
+            return Err(
+                "Pistachio runs `gh` outside the sandbox only for a command like `gh pr create`."
+                    .to_owned(),
+            );
+        }
+        if !call.repos.is_empty() && !takes_repo_option(&call.group) {
+            return Err(call.refused("--repo"));
+        }
+        call.check_values()?;
+        Ok(call)
     }
-    false
+
+    /// The option `is` picks: its long name, short form and whether it takes a value.
+    fn option(
+        &self,
+        is: impl Fn(&str, Option<char>) -> bool,
+    ) -> Option<(&'static str, Option<char>, bool)> {
+        // `-R` may also stand before the command.
+        std::iter::once("repo/R=")
+            .chain(options_of(&self.group, &self.command).split_whitespace())
+            .map(|option| {
+                let (names, valued) = match option.strip_suffix('=') {
+                    Some(names) => (names, true),
+                    None => (option, false),
+                };
+                let (name, short) = names.split_once('/').unwrap_or((names, ""));
+                (name, short.chars().next(), valued)
+            })
+            .find(|(name, short, _)| is(name, *short))
+    }
+
+    fn push(&mut self, name: &str, valued: bool, value: Option<String>) -> Result<(), String> {
+        let option = match (valued, value) {
+            (true, Some(value)) if name == "repo" => {
+                self.repos.push(value);
+                return Ok(());
+            }
+            (true, Some(value)) => (name.to_owned(), Some(value)),
+            (true, None) => return Err(format!("`gh`: --{name} needs a value.")),
+            (false, None) => (name.to_owned(), None),
+            (false, Some(value)) => match value.as_str() {
+                "true" => (name.to_owned(), None),
+                "false" => (format!("{name}=false"), None),
+                _ => return Err(format!("`gh`: --{name} takes no value.")),
+            },
+        };
+        self.options.push(option);
+        Ok(())
+    }
+
+    fn refused(&self, option: &str) -> String {
+        let (group, command) = (&self.group, &self.command);
+        if (group.as_str(), command.as_str()) == ("repo", "create")
+            && matches!(option, "--push" | "--clone" | "-c")
+        {
+            return format!(
+                "Pistachio runs `gh repo create` outside the sandbox without `{option}`. Run it \
+                 again without that option, then run `git push`: Pistachio shows the user a \
+                 question for each, so don't ask them yourself first."
+            );
+        }
+        let mut taken: Vec<String> = options_of(group, command)
+            .split_whitespace()
+            .map(|option| {
+                let name = option.split(['/', '=']).next().unwrap_or(option);
+                format!("--{name}")
+            })
+            .collect();
+        if takes_repo_option(group) {
+            taken.push("--repo".to_owned());
+        }
+        if taken.is_empty() {
+            return format!(
+                "Pistachio runs `gh` outside the sandbox with options after the command, not \
+                 `{option}` before it."
+            );
+        }
+        format!(
+            "Pistachio runs `gh {group} {command}` outside the sandbox without `{option}`. It takes \
+             {}.",
+            taken.join(", ")
+        )
+    }
+
+    /// Values gh would do more with than its question says.
+    fn check_values(&self) -> Result<(), String> {
+        for (name, value) in &self.options {
+            let Some(value) = value else { continue };
+            match name.as_str() {
+                // jq reads the environment, where the account's token is.
+                "jq" if value
+                    .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .any(|word| word.eq_ignore_ascii_case("env")) =>
+                {
+                    return Err(
+                        "Pistachio runs `gh --jq` outside the sandbox without `env`: a filter \
+                         doesn't read the environment there."
+                            .to_owned(),
+                    );
+                }
+                "field"
+                    if value
+                        .split_once('=')
+                        .is_some_and(|(_, v)| v.starts_with('@')) =>
+                {
+                    return Err(
+                        "Pistachio runs `gh workflow run` outside the sandbox without fields read \
+                         from a file (`@…`); give the value itself."
+                            .to_owned(),
+                    );
+                }
+                "search" => {
+                    let value = value.to_lowercase();
+                    if let Some(scope) = ["repo:", "org:", "user:", "owner:", "enterprise:"]
+                        .into_iter()
+                        .find(|scope| value.contains(scope))
+                    {
+                        return Err(format!(
+                            "Pistachio runs `gh` for one repository at a time: search without \
+                             `{scope}`, and name the repository with -R owner/name."
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.options.iter().any(|(given, _)| given == name)
+    }
+
+    /// The value of `name`: the last given, as gh takes it.
+    fn value(&self, name: &str) -> Option<&str> {
+        self.options
+            .iter()
+            .rev()
+            .find(|(given, _)| given == name)
+            .and_then(|(_, value)| value.as_deref())
+    }
+
+    /// The repository `-R` and links name, all the same one.
+    fn repository(&self) -> Result<Option<String>, String> {
+        let mut found: Option<String> = None;
+        let links = self.words.iter().filter(|word| word.contains("://"));
+        let given = self.repos.iter().map(|name| repository(name));
+        for next in given.chain(links.map(|link| linked(link))) {
+            let next = next?;
+            if let Some(found) = &found {
+                same(found, &next)?;
+            }
+            found.get_or_insert(next);
+        }
+        Ok(found)
+    }
+
+    /// That what the options link to is in `target`.
+    fn check_links(&self, target: &str) -> Result<(), String> {
+        self.options
+            .iter()
+            .filter(|(name, _)| LINKS.contains(&name.as_str()))
+            .filter_map(|(_, value)| value.as_deref())
+            .flat_map(|value| value.split(','))
+            .filter(|value| value.contains("://"))
+            .try_for_each(|link| same(target, &linked(link)?))
+    }
+
+    /// The arguments for gh.
+    fn args(&self) -> Vec<String> {
+        let mut args = vec![self.group.clone(), self.command.clone()];
+        args.extend(self.words.iter().cloned());
+        for (name, value) in &self.options {
+            args.push(format!("--{name}"));
+            args.extend(value.clone());
+        }
+        args
+    }
+}
+
+fn same(one: &str, other: &str) -> Result<(), String> {
+    if one.eq_ignore_ascii_case(other) {
+        return Ok(());
+    }
+    Err(format!(
+        "Pistachio runs `gh` for one repository at a time; this names {one} and {other}."
+    ))
+}
+
+/// `owner/name`, `host/owner/name` or an address as `host/owner/name`.
+fn repository(name: &str) -> Result<String, String> {
+    let full = if name.contains("://") || name.contains('@') {
+        normalize_url(name)
+    } else if name.matches('/').count() == 1 {
+        format!("github.com/{name}")
+    } else {
+        name.to_lowercase()
+    };
+    let part = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with('-')
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    };
+    if full.split('/').count() == 3 && full.split('/').all(part) {
+        Ok(full)
+    } else {
+        Err(format!(
+            "`{name}` isn't a repository on GitHub that `gh` can use: name one with -R owner/name."
+        ))
+    }
+}
+
+/// The repository a link to a pull request, issue or run is in.
+fn linked(link: &str) -> Result<String, String> {
+    let rest = link.split_once("://").map_or("", |(_, rest)| rest);
+    let repo: Vec<&str> = rest.split('/').take(3).collect();
+    let repo = repo.join("/");
+    if repo.contains('@') {
+        return Err(format!("`gh`: {link} isn't a link on GitHub."));
+    }
+    repository(repo.strip_prefix("www.").unwrap_or(&repo))
 }
 
 /// Groups whose commands take `-R`.
@@ -131,9 +457,6 @@ fn class_of(group: &str, command: &str) -> Option<Class> {
         None
     }
 }
-
-/// Options whose value is a file `gh` reads (and would send to GitHub).
-const FILE_OPTIONS: &[&str] = &["--body-file", "-F"];
 
 /// The accounts `gh` is logged in to, and the organisations each belongs to.
 pub trait Accounts {
@@ -274,15 +597,23 @@ impl Accounts for Installed {
 
 /// `gh` outside any repository, without prompts.
 fn gh_command() -> std::process::Command {
-    let mut command = std::process::Command::new("gh");
+    let mut command = crate::outside::command("gh");
+    without_secrets(&mut command);
     command
-        .current_dir(std::env::temp_dir())
+        .current_dir(crate::default_dir())
         .env("GH_PROMPT_DISABLED", "1")
-        .env_remove("GH_TOKEN")
-        .env_remove("GITHUB_TOKEN")
-        .env_remove("GH_ENTERPRISE_TOKEN")
         .stdin(std::process::Stdio::null());
     command
+}
+
+/// Takes the user's keys and tokens out of `command`'s environment: gh gets the chosen account's
+/// token, and needs no other.
+pub fn without_secrets(command: &mut std::process::Command) {
+    for (name, _) in std::env::vars_os() {
+        if crate::secrets::is_secret(&name.to_string_lossy()) {
+            command.env_remove(name);
+        }
+    }
 }
 
 /// The token of `login` on `host`, from gh's own store.
@@ -348,15 +679,28 @@ pub fn plan_with(
     accounts: &dyn Accounts,
     env: &Env,
 ) -> Result<Option<Plan>, String> {
-    let Some(mut plan) = plan_in_place(request, accounts)? else {
+    let args = &request.args;
+    if args.is_empty()
+        || args
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--help" | "-h" | "--version"))
+        || matches!(args[0].as_str(), "help" | "version" | "completion")
+    {
         return Ok(None);
-    };
-    away_from_the_repository(&mut plan, request, env)?;
+    }
+    let mut call = Call::read(args)?;
+    let mut plan = plan_in_place(request, &mut call, accounts)?;
+    away_from_the_repository(&mut plan, &mut call, request, env)?;
     Ok(Some(plan))
 }
 
 /// gh moved to an empty folder: what it would have read in the repository, named.
-fn away_from_the_repository(plan: &mut Plan, request: &Request, env: &Env) -> Result<(), String> {
+fn away_from_the_repository(
+    plan: &mut Plan,
+    call: &mut Call,
+    request: &Request,
+    env: &Env,
+) -> Result<(), String> {
     let project = project_of(request);
     let branch = || {
         env.sandboxed_output(
@@ -367,33 +711,11 @@ fn away_from_the_repository(plan: &mut Plan, request: &Request, env: &Env) -> Re
         )
         .filter(|branch| !branch.is_empty())
     };
-    let words: Vec<&str> = plan
-        .args
-        .iter()
-        .filter(|arg| !arg.starts_with('-'))
-        .take(2)
-        .map(String::as_str)
-        .collect();
-    let (group, command) = match words.as_slice() {
-        [group, command] => ((*group).to_owned(), (*command).to_owned()),
-        _ => return Ok(()),
-    };
-    let mut args = plan.args.clone();
     // A body file is read in the sandbox and given on standard input.
-    let mut at = 0;
-    while at < args.len() {
-        let arg = args[at].clone();
-        let (path, inline) = if FILE_OPTIONS.contains(&arg.as_str()) {
-            (args.get(at + 1).cloned(), false)
-        } else if let Some((name, value)) = arg.split_once('=')
-            && FILE_OPTIONS.contains(&name)
-        {
-            (Some(value.to_owned()), true)
-        } else {
-            at += 1;
+    for (name, value) in &mut call.options {
+        let Some(path) = value.as_mut().filter(|_| name == "body-file") else {
             continue;
         };
-        let path = path.unwrap_or_default();
         let mut cat = std::process::Command::new(&env.exe);
         cat.arg(crate::cli::FLAG)
             .args(["run", "--cwd"])
@@ -406,103 +728,39 @@ fn away_from_the_repository(plan: &mut Plan, request: &Request, env: &Env) -> Re
             return Err(format!("`gh`: the body file {path} couldn't be read."));
         }
         plan.stdin = Some(String::from_utf8_lossy(&output.stdout).into_owned());
-        if inline {
-            args[at] = format!("{}=-", arg.split_once('=').map_or("", |(name, _)| name));
-            at += 1;
-        } else {
-            "-".clone_into(&mut args[at + 1]);
-            at += 2;
-        }
+        "-".clone_into(path);
     }
-    let repo_given = args
-        .iter()
-        .any(|arg| arg == "-R" || arg == "--repo" || arg.starts_with("--repo="));
-    if group == "pr" && BRANCH_SELECTED.contains(&command.as_str()) && !names_one(&args) {
+    let (group, command) = (call.group.as_str(), call.command.as_str());
+    if group == "pr" && BRANCH_SELECTED.contains(&command) && call.words.is_empty() {
         let branch = branch().ok_or_else(|| {
             format!(
                 "`gh pr {command}`: name the pull request (its number), or check out its branch."
             )
         })?;
-        let at = args
-            .iter()
-            .position(|arg| *arg == command)
-            .map_or(args.len(), |at| at + 1);
-        args.insert(at, branch);
+        call.words.push(branch);
+    } else if (group, command) == ("pr", "create") && !call.has("head") {
+        let branch = branch().ok_or("`gh pr create` needs a branch checked out, or --head.")?;
+        call.options.push(("head".to_owned(), Some(branch)));
     }
-    if (group.as_str(), command.as_str()) == ("pr", "create") {
-        if args.iter().any(|arg| arg.starts_with("--fill")) {
-            return Err(
-                "Pistachio runs `gh pr create` with --title and --body (or --body-file), not --fill."
-                    .to_owned(),
-            );
-        }
-        let head_given = args
-            .iter()
-            .any(|arg| arg == "-H" || arg == "--head" || arg.starts_with("--head="));
-        if !head_given {
-            let branch = branch().ok_or("`gh pr create` needs a branch checked out, or --head.")?;
-            args.extend(["--head".to_owned(), branch]);
-        }
+    plan.args = call.args();
+    // Always named, and the one the question names.
+    if takes_repo_option(&call.group) {
+        plan.args.extend(["-R".to_owned(), plan.target.clone()]);
     }
-    if takes_repo_option(&group) && !repo_given {
-        args.extend(["-R".to_owned(), plan.target.clone()]);
-    }
-    if (group.as_str(), command.as_str()) == ("repo", "view") && !names_one(&args) {
-        args.push(plan.target.clone());
-    }
-    plan.args = args;
     plan.cwd = env.nowhere();
     Ok(())
 }
 
-fn plan_in_place(request: &Request, accounts: &dyn Accounts) -> Result<Option<Plan>, String> {
-    let args = &request.args;
-    if args.is_empty()
-        || args
-            .iter()
-            .any(|arg| matches!(arg.as_str(), "--help" | "-h" | "--version"))
-        || matches!(args[0].as_str(), "help" | "version" | "completion")
-    {
-        return Ok(None);
-    }
-    let mut repo_option = None;
-    let mut words = Vec::new();
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        if arg == "-R" || arg == "--repo" {
-            repo_option = iter.next().cloned();
-        } else if let Some(value) = arg.strip_prefix("--repo=") {
-            repo_option = Some(value.to_owned());
-        } else if !arg.starts_with('-') && words.len() < 2 {
-            words.push(arg.clone());
-        } else if FILE_OPTIONS.contains(&arg.as_str())
-            || FILE_OPTIONS
-                .iter()
-                .any(|option| arg.starts_with(&format!("{option}=")))
-        {
-            let value = match arg.split_once('=') {
-                Some((_, value)) => Some(value.to_owned()),
-                None => iter.next().cloned(),
-            };
+fn plan_in_place(
+    request: &Request,
+    call: &mut Call,
+    accounts: &dyn Accounts,
+) -> Result<Plan, String> {
+    for (name, value) in &call.options {
+        if name == "body-file" {
             check_file(value.as_deref(), request)?;
         }
     }
-    let (group, command) =
-        match words.as_slice() {
-            [group, command, ..] => (group.as_str(), command.as_str()),
-            _ => return Err(
-                "Pistachio runs `gh` outside the sandbox only for a command like `gh pr create`."
-                    .to_owned(),
-            ),
-        };
-    let Some(class) = class_of(group, command) else {
-        return Err(format!(
-            "Pistachio doesn't run `gh {group} {command}` outside the sandbox. It runs reading and \
-             changing pull requests, issues, runs and releases, creating or deleting a repository, \
-             and \
-             `gh auth status` (the accounts and git identity); ask the user for anything else."
-        ));
-    };
     let project = project_of(request);
     if !inside(&request.cwd, &project) {
         return Err(format!(
@@ -512,27 +770,40 @@ fn plan_in_place(request: &Request, accounts: &dyn Accounts) -> Result<Option<Pl
     }
     // The repository's remotes, read as data.
     let repo = Repo::find(&request.cwd);
-    if (group, command) == ("repo", "create") {
-        return repo_create(request, &project, accounts).map(Some);
+    match (call.group.as_str(), call.command.as_str()) {
+        ("repo", "create") => return repo_create(request, call, &project, accounts),
+        ("repo", "delete") => return repo_delete(request, call, repo.as_ref(), accounts),
+        _ => {}
     }
-    if (group, command) == ("repo", "delete") {
-        return repo_delete(request, repo.as_ref(), accounts).map(Some);
-    }
-    let target = match repo_option {
-        Some(name) if name.matches('/').count() >= 2 => name.to_lowercase(),
-        Some(name) => format!("github.com/{name}"),
+    let named = if call.group == "repo" {
+        match call.words.as_slice() {
+            [] => None,
+            [name] => Some(repository(name)?),
+            _ => return Err("`gh repo view` takes one repository.".to_owned()),
+        }
+    } else {
+        call.repository()?
+    };
+    let target = match named {
+        Some(target) => target,
         None => repo
             .as_ref()
             .and_then(|repo| {
                 repo.get("remote", Some("upstream"), "url")
                     .or_else(|| repo.get("remote", Some("origin"), "url"))
             })
-            .map(|url| normalize_url(&url))
             .ok_or_else(|| {
                 "`gh` needs a GitHub repository: run it in a clone, or name one with -R owner/name."
                     .to_owned()
-            })?,
+            })
+            .and_then(|url| repository(&normalize_url(&url)))?,
     };
+    call.check_links(&target)?;
+    if call.group == "repo" {
+        call.words = vec![target.clone()];
+    }
+    let (group, command) = (call.group.as_str(), call.command.as_str());
+    let class = class_of(group, command).unwrap_or(Class::GhWrite);
     let title = match (group, command) {
         ("pr", "create") => format!("Open a pull request on {target}"),
         ("pr", "merge") => format!("Merge a pull request on {target}"),
@@ -546,12 +817,18 @@ fn plan_in_place(request: &Request, accounts: &dyn Accounts) -> Result<Option<Pl
         _ => format!("gh {group} {command} on {target}"),
     };
     let mut plan = gh_plan(request, title, class, target);
-    if let Some(title) = value_of(args, &["--title", "-t"]) {
+    if let Some(title) = call.value("title") {
+        // One line of the question, whatever is in it.
+        let title = title.replace(char::is_control, " ");
         plan.details.push(format!("Title: {title}"));
     }
     if (group, command) == ("pr", "merge") {
         plan.warnings
             .push("Merges into the pull request's base branch on GitHub.".to_owned());
+        if call.has("admin") {
+            plan.warnings
+                .push("--admin: also when its checks or reviews are missing.".to_owned());
+        }
     }
     let host = plan
         .target
@@ -561,7 +838,7 @@ fn plan_in_place(request: &Request, accounts: &dyn Accounts) -> Result<Option<Pl
         .to_owned();
     plan.accounts = logged_in(accounts, &host)?;
     name_the_account(&mut plan);
-    Ok(Some(plan))
+    Ok(plan)
 }
 
 /// The accounts on `host`, or why there are none.
@@ -603,41 +880,43 @@ fn gh_plan(request: &Request, title: String, class: Class, target: String) -> Pl
 
 /// `gh repo create`: a new repository, asked about each time, as an account that may create it
 /// for its owner.
-fn repo_create(request: &Request, project: &Path, accounts: &dyn Accounts) -> Result<Plan, String> {
-    let args = &request.args;
-    if let Some(option) = args.iter().find(|arg| {
-        matches!(arg.as_str(), "--push" | "--clone" | "-c")
-            || arg.starts_with("--push=")
-            || arg.starts_with("--clone=")
-    }) {
-        return Err(format!(
-            "Pistachio runs `gh repo create` outside the sandbox without `{option}`. Run it again \
-             without that option, then run `git push`: Pistachio shows the user a question for \
-             each, so don't ask them yourself first."
-        ));
-    }
-    if let Some(source) = value_of(args, &["--source", "-s"])
-        && !inside(&request.cwd.join(&source), project)
+fn repo_create(
+    request: &Request,
+    call: &mut Call,
+    project: &Path,
+    accounts: &dyn Accounts,
+) -> Result<Plan, String> {
+    let source = call.value("source").map(str::to_owned);
+    if let Some(source) = &source
+        && !inside(&request.cwd.join(source), project)
     {
         return Err(
             "`gh repo create --source` must be the session's folder or inside it.".to_owned(),
         );
     }
-    let name = args
-        .iter()
-        .skip_while(|arg| *arg != "create")
-        .skip(1)
-        .find(|arg| !arg.starts_with('-'))
-        .cloned()
-        .unwrap_or_else(|| {
-            project.file_name().map_or_else(
-                || "repository".to_owned(),
-                |name| name.to_string_lossy().into_owned(),
-            )
-        });
-    let visibility = if args.iter().any(|arg| arg == "--public") {
+    let name = match call.words.as_slice() {
+        [] => project.file_name().map_or_else(
+            || "repository".to_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        ),
+        [name] => name.clone(),
+        _ => return Err("`gh repo create` takes one name.".to_owned()),
+    };
+    // Only on github.com, as the question says.
+    let full = if name.contains('/') {
+        name.clone()
+    } else {
+        format!("owner/{name}")
+    };
+    if full.matches('/').count() != 1 || repository(&full).is_err() {
+        return Err(format!(
+            "`{name}` can't be a repository's name on GitHub: give `name` or `owner/name`."
+        ));
+    }
+    call.words = vec![name.clone()];
+    let visibility = if call.has("public") {
         "public"
-    } else if args.iter().any(|arg| arg == "--internal") {
+    } else if call.has("internal") {
         "internal"
     } else {
         "private"
@@ -654,8 +933,8 @@ fn repo_create(request: &Request, project: &Path, accounts: &dyn Accounts) -> Re
         plan.warnings.push("Public: anyone can see it.".to_owned());
     }
     // gh would add the remote itself, in the folder; that happens in the sandbox instead.
-    if let Some(source) = value_of(args, &["--source", "-s"]) {
-        let remote = value_of(args, &["--remote", "-r"]).unwrap_or_else(|| "origin".to_owned());
+    if let Some(source) = source {
+        let remote = call.value("remote").unwrap_or("origin").to_owned();
         plan.details
             .push(format!("Adds it as the remote {remote}."));
         plan.after = Some(After::AddRemote {
@@ -663,16 +942,12 @@ fn repo_create(request: &Request, project: &Path, accounts: &dyn Accounts) -> Re
             remote,
             name: name.clone(),
         });
-        let mut kept = Vec::new();
-        let mut iter = args.iter();
-        while let Some(arg) = iter.next() {
-            if matches!(arg.as_str(), "--source" | "-s" | "--remote" | "-r") {
-                iter.next();
-            } else if !(arg.starts_with("--source=") || arg.starts_with("--remote=")) {
-                kept.push(arg.clone());
-            }
-        }
-        plan.args = kept;
+    }
+    call.options
+        .retain(|(option, _)| option != "source" && option != "remote");
+    if let Some(template) = call.value("template") {
+        plan.details
+            .push(format!("With the files of the template {template}."));
     }
     // Who may create it: for `owner/name`, that owner or its members; else any account (the
     // repository is then that account's).
@@ -716,37 +991,24 @@ fn repo_create(request: &Request, project: &Path, accounts: &dyn Accounts) -> Re
 /// the question is the confirmation, so `--yes` is added.
 fn repo_delete(
     request: &Request,
+    call: &mut Call,
     repo: Option<&Repo>,
     accounts: &dyn Accounts,
 ) -> Result<Plan, String> {
-    let rest: Vec<&String> = request
-        .args
-        .iter()
-        .skip_while(|arg| *arg != "delete")
-        .skip(1)
-        .collect();
-    if let Some(option) = rest
-        .iter()
-        .find(|arg| arg.starts_with('-') && arg.as_str() != "--yes")
-    {
-        return Err(format!(
-            "Pistachio runs `gh repo delete` outside the sandbox without `{option}`."
-        ));
-    }
-    let target = match rest.iter().find(|arg| !arg.starts_with('-')) {
-        Some(name) if name.matches('/').count() >= 2 => name.to_lowercase(),
-        Some(name) if name.contains('/') => format!("github.com/{}", name.to_lowercase()),
-        Some(name) => {
+    let target = match call.words.as_slice() {
+        [name] if name.contains('/') => repository(name)?.to_lowercase(),
+        [name] => {
             return Err(format!(
                 "Name the repository to delete in full: `gh repo delete <owner>/{name}`."
             ));
         }
-        None => repo
+        [] => repo
             .and_then(|repo| repo.get("remote", Some("origin"), "url"))
-            .map(|url| normalize_url(&url))
             .ok_or_else(|| {
                 "Name the repository to delete: `gh repo delete <owner>/<name>`.".to_owned()
-            })?,
+            })
+            .and_then(|url| repository(&normalize_url(&url)))?,
+        _ => return Err("`gh repo delete` takes one repository.".to_owned()),
     };
     let (host, name) = target.split_once('/').unwrap_or(("github.com", &target));
     let shown = if host == "github.com" {
@@ -761,9 +1023,8 @@ fn repo_delete(
         target.clone(),
     );
     plan.rememberable = false;
-    plan.args = ["repo", "delete", shown.as_str(), "--yes"]
-        .map(str::to_owned)
-        .to_vec();
+    call.words = vec![shown];
+    call.options = vec![("yes".to_owned(), None)];
     plan.warnings.push(
         "Deletes it on GitHub for good, with its issues, pull requests and releases. This can't \
          be undone."
@@ -812,22 +1073,6 @@ fn check_file(value: Option<&str>, request: &Request) -> Result<(), String> {
             project.display()
         )),
     }
-}
-
-/// The value of the first of `options` given.
-fn value_of(args: &[String], options: &[&str]) -> Option<String> {
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        for option in options {
-            if arg == option {
-                return iter.next().cloned();
-            }
-            if let Some(value) = arg.strip_prefix(&format!("{option}=")) {
-                return Some(value.to_owned());
-            }
-        }
-    }
-    None
 }
 
 #[cfg(test)]
@@ -1044,7 +1289,7 @@ mod tests {
         std::fs::write(work.join("notes.md"), "The notes").expect("write");
         let create = plan(&request(
             &work,
-            &["pr", "create", "--title", "T", "--body-file", "notes.md"],
+            &["pr", "create", "--title", "T", "--body-file=notes.md"],
         ))
         .unwrap()
         .unwrap();
@@ -1056,6 +1301,98 @@ mod tests {
                 .any(|pair| pair == ["--body-file", "-"])
         );
         assert!(plan(&request(&work, &["pr", "create", "--title", "T", "--fill"])).is_err());
+    }
+
+    #[test]
+    fn options_are_read_the_way_gh_reads_them() {
+        let (_dir, work) = work();
+        std::fs::write(work.join("notes.md"), "The notes").expect("write");
+        let args = |list: &[&str]| plan(&request(&work, list)).unwrap().unwrap().args;
+        // Short, glued and in one word: written out.
+        assert_eq!(
+            args(&["pr", "list", "-L5", "-dsopen"]),
+            [
+                "pr",
+                "list",
+                "--limit",
+                "5",
+                "--draft",
+                "--state",
+                "open",
+                "-R",
+                "github.com/a/app"
+            ]
+        );
+        let create = plan(&request(&work, &["pr", "create", "-tT", "-dFnotes.md"]))
+            .unwrap()
+            .unwrap();
+        assert_eq!(create.stdin.as_deref(), Some("The notes"));
+        assert_eq!(create.details, ["Title: T"]);
+        // A file elsewhere, however it is given; what isn't on the list; what reads more than
+        // the question says.
+        for list in [
+            &["pr", "create", "-tT", "-F/etc/hosts"][..],
+            &["pr", "create", "-tT", "-dF", "/etc/hosts"],
+            &["pr", "create", "-tT", "-bB", "--attach", "/etc/hosts"],
+            &["issue", "create", "--recover=/etc/hosts"],
+            &["pr", "view", "1", "--web"],
+            &["pr", "comment", "1", "-e"],
+            &["pr", "list", "--json", "title", "--jq", "env.HOME"],
+            &["pr", "list", "--json", "title", "-q$ENV.HOME"],
+            &["pr", "list", "-S", "repo:b/lib secret"],
+            &["workflow", "run", "ci.yml", "-Fkey=@/etc/hosts"],
+            &["workflow", "run", "ci.yml", "--json"],
+            &["pr", "view", "1", "--", "--web"],
+        ] {
+            assert!(plan(&request(&work, list)).is_err(), "{list:?}");
+        }
+        assert_eq!(
+            args(&["workflow", "run", "ci.yml", "-F", "key=value"])[3..5],
+            ["--field", "key=value"]
+        );
+    }
+
+    #[test]
+    fn the_question_names_the_repository_gh_uses() {
+        let (_dir, work) = work();
+        let target = |list: &[&str]| plan(&request(&work, list)).map(|plan| plan.unwrap().target);
+        let lib = Ok("github.com/b/lib".to_owned());
+        assert_eq!(target(&["pr", "list", "-Rb/lib"]), lib);
+        assert_eq!(target(&["pr", "list", "-R=b/lib"]), lib);
+        assert_eq!(
+            target(&["pr", "view", "https://github.com/b/lib/pull/3"]),
+            lib
+        );
+        assert_eq!(target(&["repo", "view", "b/lib"]), lib);
+        assert_eq!(target(&["repo", "view", "https://github.com/b/lib"]), lib);
+        for list in [
+            &[
+                "-R",
+                "a/app",
+                "pr",
+                "close",
+                "https://github.com/b/lib/pull/3",
+            ][..],
+            &["pr", "list", "-R", "a/app", "--repo", "b/lib"],
+            &["pr", "view", "https://github.com@other.host/b/lib/pull/3"],
+            &["pr", "list", "-R", "a/app?x"],
+            &["repo", "view", "lib"],
+            &[
+                "issue",
+                "edit",
+                "1",
+                "--parent",
+                "https://github.com/b/lib/issues/3",
+            ],
+        ] {
+            assert!(target(list).is_err(), "{list:?}");
+        }
+        // A value isn't taken for the new repository's name.
+        let create = plan(&request(&work, &["repo", "create", "-d", "about", "tool"]))
+            .unwrap()
+            .unwrap();
+        assert_eq!(create.target, "github.com/tool");
+        assert!(plan(&request(&work, &["repo", "create", "other.host/b/tool"])).is_err());
     }
 
     #[test]

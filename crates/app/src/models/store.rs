@@ -119,6 +119,12 @@ impl<M: Downloadable> ModelStore<M> {
         self.installed.contains(id)
     }
 
+    /// Takes a model as installed, without its files.
+    #[cfg(test)]
+    pub fn set_installed(&mut self, id: &'static str) {
+        self.installed.insert(id);
+    }
+
     pub fn download(&self) -> Option<&Download<M>> {
         self.download.as_ref()
     }

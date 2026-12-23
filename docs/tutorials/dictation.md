@@ -10,7 +10,7 @@ say leaves it**: no audio is sent anywhere, to Pistachio or anyone else.
 
    | Model | Download | Languages | Speed |
    |---|---|---|---|
-   | Parakeet v3 (recommended) | 671 MB | 25 European languages, incl. English | very fast |
+   | Parakeet Ultra (recommended) | 671 MB | 25 European languages, incl. English | very fast |
    | Whisper large-v3 turbo | 1.0 GB | about 99 languages | slower |
    | Whisper small | 375 MB | about 99 languages | fast |
    | Moonshine v2 | 141 MB | English only | fastest |
@@ -20,16 +20,6 @@ say leaves it**: no audio is sent anywhere, to Pistachio or anyone else.
 
 3. The download asks first and shows its files and sizes. It runs in the background; the × beside
    its bar cancels it.
-
-```{image} /_static/screenshots/speech-models-light.webp
-:class: shot only-light
-:alt: The speech models
-```
-
-```{image} /_static/screenshots/speech-models-dark.webp
-:class: shot only-dark
-:alt: The speech models
-```
 
 You can download, switch or remove models later under
 [Settings → Speech to text](../settings/speech-to-text.md).

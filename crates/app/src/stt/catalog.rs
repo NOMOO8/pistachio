@@ -55,6 +55,9 @@ pub struct Model {
     pub repo: &'static str,
     pub revision: &'static str,
     pub files: &'static [ModelFile],
+    /// A better model took its place (see `window/replace_models/`): it still works for those
+    /// who have it, but is no longer offered.
+    pub retired: bool,
 }
 
 impl Model {
@@ -103,35 +106,36 @@ impl Downloadable for Model {
     }
 }
 
-pub const DEFAULT_MODEL: &str = "parakeet-v3";
+pub const DEFAULT_MODEL: &str = "parakeet-ultra";
 
+/// The ones offered, then the retired ones.
 pub static MODELS: &[Model] = &[
     Model {
-        id: "parakeet-v3",
-        name: "Parakeet v3",
-        maker: "NVIDIA",
+        id: "parakeet-ultra",
+        name: "Parakeet Ultra",
+        maker: "Moondream, NVIDIA",
         languages: "25 European languages, incl. English and Danish",
         speed: Speed::VeryFast,
         note: "Recommended: accurate, fast and adds punctuation.",
         license: "CC BY 4.0",
         kind: Kind::Parakeet,
-        repo: "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-        revision: "ed5d745623472f97cfc2e6c2916ee248798fc5a8",
+        repo: "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+        revision: "402e1190ce85b9793118ee223db21fb0d12f52db",
         files: &[
             ModelFile {
                 name: "encoder.int8.onnx",
-                size: 652_282_294,
-                sha256: "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+                size: 652_282_345,
+                sha256: "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3",
             },
             ModelFile {
                 name: "decoder.int8.onnx",
                 size: 11_845_274,
-                sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+                sha256: "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922",
             },
             ModelFile {
                 name: "joiner.int8.onnx",
                 size: 6_355_277,
-                sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+                sha256: "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2",
             },
             ModelFile {
                 name: "tokens.txt",
@@ -139,6 +143,7 @@ pub static MODELS: &[Model] = &[
                 sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
             },
         ],
+        retired: false,
     },
     Model {
         id: "whisper-turbo",
@@ -168,6 +173,7 @@ pub static MODELS: &[Model] = &[
                 sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
             },
         ],
+        retired: false,
     },
     Model {
         id: "whisper-small",
@@ -197,6 +203,7 @@ pub static MODELS: &[Model] = &[
                 sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
             },
         ],
+        retired: false,
     },
     Model {
         id: "moonshine-base-en",
@@ -226,6 +233,42 @@ pub static MODELS: &[Model] = &[
                 sha256: "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049",
             },
         ],
+        retired: false,
+    },
+    Model {
+        id: "parakeet-v3",
+        name: "Parakeet v3",
+        maker: "NVIDIA",
+        languages: "25 European languages, incl. English and Danish",
+        speed: Speed::VeryFast,
+        note: "Replaced by Parakeet Ultra, which makes fewer mistakes at the same size.",
+        license: "CC BY 4.0",
+        kind: Kind::Parakeet,
+        repo: "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+        revision: "ed5d745623472f97cfc2e6c2916ee248798fc5a8",
+        files: &[
+            ModelFile {
+                name: "encoder.int8.onnx",
+                size: 652_282_294,
+                sha256: "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+            },
+            ModelFile {
+                name: "decoder.int8.onnx",
+                size: 11_845_274,
+                sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+            },
+            ModelFile {
+                name: "joiner.int8.onnx",
+                size: 6_355_277,
+                sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+            },
+            ModelFile {
+                name: "tokens.txt",
+                size: 93_939,
+                sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+            },
+        ],
+        retired: true,
     },
 ];
 
@@ -258,7 +301,7 @@ mod tests {
 
     #[test]
     fn catalog_is_consistent() {
-        assert!(model(DEFAULT_MODEL).is_some());
+        assert!(model(DEFAULT_MODEL).is_some_and(|model| !model.retired));
         for model in MODELS {
             crate::models::store::assert_pinned(model);
             let needed: &[&str] = match model.kind {

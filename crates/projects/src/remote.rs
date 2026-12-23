@@ -2,12 +2,10 @@
 //! ([`crate::sync::plan`]) and doing the plan. Drive is behind [`Remote`], so the round can be
 //! tested against a stand-in.
 
+use crate::sync::{self, Action, Direction, LocalFile, RemoteFile, Synced};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
-
-use crate::sync::{self, Action, Direction, RemoteFile, Synced};
 
 /// A file or folder in Drive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +60,7 @@ pub fn list_tree(
     let mut pending = vec![(String::new(), root.to_owned())];
     while let Some((prefix, id)) = pending.pop() {
         for entry in remote.list(&id)? {
-            if entry.name.starts_with('.') || entry.name.contains('/') || entry.name.is_empty() {
+            if !is_plain_name(&entry.name) {
                 continue;
             }
             let path = format!("{prefix}{}", entry.name);
@@ -79,6 +77,15 @@ pub fn list_tree(
         }
     }
     Ok((files, folders))
+}
+
+/// Whether a name from Drive is one file or folder here, inside its folder: not hidden (as here),
+/// and no separator or drive letter of this system's (Windows: `..\x`, `C:\x`, `C:x`).
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && !name.contains('/')
+        && !(cfg!(windows) && (name.contains('\\') || name.contains(':')))
 }
 
 /// The state saved after the last round, or none.
@@ -116,6 +123,8 @@ pub fn run_round(
             dir,
             &mut folders,
             &remote_files,
+            &local,
+            direction,
             &mut synced,
             &mut round,
             action,
@@ -148,19 +157,34 @@ fn apply(
     dir: &Path,
     folders: &mut BTreeMap<String, String>,
     remote_files: &BTreeMap<String, RemoteFile>,
+    local: &BTreeMap<String, LocalFile>,
+    direction: Direction,
     synced: &mut BTreeMap<String, Synced>,
     round: &mut Round,
     action: Action,
     who: &str,
 ) -> anyhow::Result<()> {
+    // The plan was made from the scan at the start of the round, which can take minutes: a file
+    // here changed since is neither deleted nor overwritten (the next round sees the change).
+    // Both ways only: the other way, the files here are a copy.
+    let changed_since_scan = |path: &str| -> io::Result<bool> {
+        Ok(direction == Direction::Both && !as_scanned(dir, path, local.get(path))?)
+    };
     match action {
         Action::Upload { path, id } => {
+            // Its size and last change from before it goes up: one made meanwhile is new.
+            let before = stat(&dir.join(&path))?;
             let entry = match id {
                 Some(id) => remote.update(&id, &dir.join(&path))?,
                 None => upload_new(remote, dir, folders, &path)?,
             };
-            synced.insert(path.clone(), record(dir, &path, entry)?);
+            synced.insert(path.clone(), record(dir, &path, entry, before)?);
             round.uploaded += 1;
+        }
+        Action::Download { path, .. } | Action::DeleteLocal { path }
+            if changed_since_scan(&path)? =>
+        {
+            log::info!("syncing {path}: changed here during the round, left for the next one");
         }
         Action::Download { path, id } => {
             remote.download(&id, &dir.join(&path))?;
@@ -173,7 +197,8 @@ fn apply(
                 folder: false,
                 md5: Some(md5),
             };
-            synced.insert(path.clone(), record(dir, &path, entry)?);
+            let now = stat(&dir.join(&path))?;
+            synced.insert(path.clone(), record(dir, &path, entry, now)?);
             round.downloaded += 1;
         }
         Action::DeleteLocal { path } => {
@@ -193,8 +218,9 @@ fn apply(
             // Keep the copy here under another name, send it up, then take Drive's.
             let kept = free_name(dir, &sync::conflict_name(&path, who));
             std::fs::rename(dir.join(&path), dir.join(&kept))?;
+            let before = stat(&dir.join(&kept))?;
             let entry = upload_new(remote, dir, folders, &kept)?;
-            synced.insert(kept.clone(), record(dir, &kept, entry)?);
+            synced.insert(kept.clone(), record(dir, &kept, entry, before)?);
             remote.download(&id, &dir.join(&path))?;
             let md5 = remote_files
                 .get(&path)
@@ -205,7 +231,8 @@ fn apply(
                 folder: false,
                 md5: Some(md5),
             };
-            synced.insert(path.clone(), record(dir, &path, entry)?);
+            let now = stat(&dir.join(&path))?;
+            synced.insert(path.clone(), record(dir, &path, entry, now)?);
             round.conflicts += 1;
         }
         Action::Record {
@@ -249,25 +276,45 @@ fn folder_id(
     Ok(folder.id)
 }
 
-/// The file `path` here as synced with Drive's `entry`.
-fn record(dir: &Path, path: &str, entry: RemoteEntry) -> anyhow::Result<Synced> {
+/// A file's size and last change, in milliseconds since 1970.
+fn stat(path: &Path) -> io::Result<(u64, u64)> {
+    let meta = std::fs::metadata(path)?;
+    Ok((meta.len(), sync::modified_ms(&meta)))
+}
+
+/// Whether the file `path` here is as the round's scan found it (`None`: not there).
+fn as_scanned(dir: &Path, path: &str, scanned: Option<&LocalFile>) -> io::Result<bool> {
     let full = dir.join(path);
-    let meta = std::fs::metadata(&full)?;
+    let now = match stat(&full) {
+        Ok(now) => Some(now),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    Ok(match (now, scanned) {
+        (None, None) => true,
+        (Some(now), Some(file)) => {
+            now == (file.size, file.modified_ms) || sync::md5_of(&full)? == file.md5
+        }
+        _ => false,
+    })
+}
+
+/// The file `path` here as synced with Drive's `entry`, with the size and last change `stat`
+/// had (for an upload, from before it: a change made meanwhile is a change).
+fn record(
+    dir: &Path,
+    path: &str,
+    entry: RemoteEntry,
+    (size, modified_ms): (u64, u64),
+) -> anyhow::Result<Synced> {
     let md5 = match entry.md5 {
         Some(md5) if !md5.is_empty() => md5,
-        _ => sync::md5_of(&full)?,
+        _ => sync::md5_of(&dir.join(path))?,
     };
-    let modified_ms = meta
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |since| {
-            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-        });
     Ok(Synced {
         id: entry.id,
         md5,
-        size: meta.len(),
+        size,
         modified_ms,
     })
 }
@@ -298,11 +345,16 @@ mod tests {
     /// A file in memory: name, parent, whether it is a folder, content.
     type FakeFile = (String, String, bool, Vec<u8>);
 
+    /// What a test runs while a file uploads.
+    type Hook = Box<dyn FnMut(&str)>;
+
     /// Drive in memory, by id.
     #[derive(Default)]
     struct Fake {
         files: RefCell<BTreeMap<String, FakeFile>>,
         next: RefCell<u32>,
+        /// Run with the file's name while it uploads: what changes here meanwhile.
+        meanwhile: RefCell<Option<Hook>>,
     }
 
     impl Fake {
@@ -336,6 +388,12 @@ mod tests {
                 .map(|(.., bytes)| bytes.clone())
         }
 
+        fn meanwhile(&self, name: &str) {
+            if let Some(hook) = self.meanwhile.borrow_mut().as_mut() {
+                hook(name);
+            }
+        }
+
         fn set(&self, name: &str, bytes: &[u8]) {
             let mut files = self.files.borrow_mut();
             let file = files.values_mut().find(|(n, ..)| n == name).unwrap();
@@ -367,10 +425,13 @@ mod tests {
         }
         fn upload(&self, name: &str, parent: &str, path: &Path) -> anyhow::Result<RemoteEntry> {
             let id = self.add(name, parent, false, &std::fs::read(path)?);
+            self.meanwhile(name);
             Ok(self.entry(&id))
         }
         fn update(&self, id: &str, path: &Path) -> anyhow::Result<RemoteEntry> {
             self.files.borrow_mut().get_mut(id).unwrap().3 = std::fs::read(path)?;
+            let name = self.files.borrow()[id].0.clone();
+            self.meanwhile(&name);
             Ok(self.entry(id))
         }
         fn download(&self, id: &str, dest: &Path) -> anyhow::Result<()> {
@@ -536,5 +597,85 @@ mod tests {
         assert!(fake.content("2026_a.jsonl").is_none());
         conversations::sync(&fake, &bo, &project, "bo@x.dk", None, true, "Bo").unwrap();
         assert_eq!(conversations::theirs(&bo, "bo@x.dk"), []);
+    }
+
+    #[test]
+    fn a_change_made_during_its_upload_goes_up_next_round() {
+        let s = setup();
+        std::fs::write(s.dir.join("a.txt"), "a").unwrap();
+        round(&s);
+        std::fs::write(s.dir.join("a.txt"), "second").unwrap();
+        let file = s.dir.join("a.txt");
+        *s.fake.meanwhile.borrow_mut() = Some(Box::new(move |_| {
+            std::fs::write(&file, "third, typed while it uploaded").unwrap();
+        }));
+        assert_eq!(round(&s).uploaded, 1);
+        *s.fake.meanwhile.borrow_mut() = None;
+        round(&s);
+        assert_eq!(
+            s.fake.content("a.txt").unwrap(),
+            b"third, typed while it uploaded"
+        );
+    }
+
+    #[test]
+    fn a_change_made_during_the_round_is_neither_deleted_nor_overwritten() {
+        let s = setup();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(s.dir.join(name), name).unwrap();
+        }
+        round(&s);
+        // Drive deletes b and changes c; while a uploads, b and c are edited here.
+        let b = s
+            .fake
+            .files
+            .borrow()
+            .iter()
+            .find(|(_, f)| f.0 == "b.txt")
+            .unwrap()
+            .0
+            .clone();
+        s.fake.trash(&b).unwrap();
+        s.fake.set("c.txt", b"theirs");
+        std::fs::write(s.dir.join("a.txt"), "a, changed").unwrap();
+        let dir = s.dir.clone();
+        *s.fake.meanwhile.borrow_mut() = Some(Box::new(move |_| {
+            std::fs::write(dir.join("b.txt"), "b, edited meanwhile").unwrap();
+            std::fs::write(dir.join("c.txt"), "c, edited meanwhile").unwrap();
+        }));
+        round(&s);
+        *s.fake.meanwhile.borrow_mut() = None;
+        assert_eq!(
+            std::fs::read(s.dir.join("b.txt")).unwrap(),
+            b"b, edited meanwhile"
+        );
+        assert_eq!(
+            std::fs::read(s.dir.join("c.txt")).unwrap(),
+            b"c, edited meanwhile"
+        );
+        // The next round keeps both: b goes back up, c is a conflict.
+        let next = round(&s);
+        assert_eq!(next.conflicts, 1);
+        assert_eq!(s.fake.content("b.txt").unwrap(), b"b, edited meanwhile");
+        assert_eq!(
+            std::fs::read(s.dir.join("c (conflict, Ann).txt")).unwrap(),
+            b"c, edited meanwhile"
+        );
+    }
+
+    #[test]
+    fn names_from_drive_stay_in_the_folder() {
+        let s = setup();
+        let sub = s.fake.add("sub", &s.root, true, b"");
+        for name in ["..", "a/b", "", ".hidden"] {
+            s.fake.add(name, &s.root, false, b"x");
+        }
+        #[cfg(windows)]
+        for name in [r"..\..\evil.txt", r"C:\evil.txt", "C:evil.txt", r"x\y.txt"] {
+            s.fake.add(name, &sub, false, b"x");
+        }
+        s.fake.add("ok.txt", &sub, false, b"x");
+        let (files, _) = list_tree(&s.fake, &s.root).unwrap();
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["sub/ok.txt"]);
     }
 }

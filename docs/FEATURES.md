@@ -505,8 +505,11 @@ Linux and Windows).
   can be listed, since programs find their working folder that way, but nothing in them read.
 - **Always hidden**, also inside an allowed folder: `~/.ssh`, `~/.aws`, `~/.azure`,
   `~/.config/gcloud`, `~/.gnupg`, `~/.config/gh`, `~/.docker/config.json`, `~/.kube`, `~/.netrc`,
-  `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, password stores and keychains, and pi's
-  `auth.json`. Environment variables that hold keys and tokens (names ending in `_API_KEY`,
+  `~/.git-credentials`, `~/.npmrc`, `~/.pypirc`, the saved logins of cargo, gem and Hugging Face,
+  password stores and keychains, and pi's `auth.json`. Also the sockets of programs that would act
+  for a command outside the sandbox (SSH agent, Docker and Podman, `tmux` and `screen`, the
+  desktop's services on Linux), unless the socket itself is an allowed folder; on macOS `open` and
+  AppleScript start no apps. Environment variables that hold keys and tokens (names ending in `_API_KEY`,
   `_TOKEN`, `_SECRET`, …) are removed from commands. pi keeps them for its model requests, so keys
   never reach the sandbox.
 - **The gate: what needs your keys.** In the sandbox, `git`, `gh`, `gpg` and `ssh-keygen` are small
@@ -655,7 +658,7 @@ press offers the choice:
 
 | Model | Download | Languages | Speed |
 |---|---|---|---|
-| Parakeet v3 (NVIDIA, recommended) | 671 MB | 25 European languages, incl. English and Danish | very fast |
+| Parakeet Ultra (Moondream, from NVIDIA's v3; recommended) | 671 MB | 25 European languages, incl. English and Danish | very fast |
 | Whisper large-v3 turbo (OpenAI) | 1.0 GB | about 99 languages | slower |
 | Whisper small (OpenAI) | 375 MB | about 99 languages | fast |
 | Moonshine v2 (Moonshine AI) | 141 MB | English only | fastest |
@@ -676,8 +679,8 @@ live in `~/.pi/agent/pistachio/speech/`.
 - `generate_image` (chats and local Code sessions, off until switched on in Settings → Tools)
   makes a picture from a prompt and a shape (square, portrait or landscape), with the model
   chosen in Settings → Image generation: SD-Turbo (Tiny, 512 × 512 in 1 step, runs on the
-  processor alone), FLUX.2 [klein] 4B (Fast), Z-Image-Turbo 6B (Balanced) or Qwen-Image-2512 20B
-  (Most capable), the last three at 1024 × 1024 in 4, 8 and 20 steps. Under This computer,
+  processor alone), FLUX.2 [klein] 4B (Fast), Z-Image-Turbo 6B (Balanced) or FLUX.3 [klein] 5.6B
+  (Most capable), the last three at 1024 × 1024 in 4, 8 and 16 steps. Under This computer,
   **Scan local hardware** (pulsing until it is pressed, like in Add models → Deploy new model)
   shows what this computer has; from then on (also after a restart) the page suggests the most
   capable model this computer runs well and marks those that would be slow or too large. None ship
@@ -821,6 +824,13 @@ Nothing watches the network: it is asked when downloads are shown and when one i
 **What's new.** After an update, Pistachio shows what changed since the version you had. Both
 this card and the update card list the changes by section (New, Changed, Fixed, Security, each
 with its own symbol), each change as its title and what it does, with a link to the release notes.
+
+**Replaced models.** When a speech or image model that is downloaded here has a better one in its
+place, a card after "What's new" names both, says what is better and how large the new one is.
+**Replace** downloads the new model, uses it where the old one was used, and only then deletes the
+old one; if the download fails or is cancelled, the old one stays. **Not now** keeps the old model,
+which goes on working (Settings can still remove it), and is not asked again. The replacements are
+one list, `REPLACEMENTS` in `crates/app/src/window/replace_models/`.
 
 **Crash reports.** Every way a run can end without quitting is caught, and the next start turns it
 into a report in `~/.pi/agent/pistachio/crashes/` (the last 10 are kept):
