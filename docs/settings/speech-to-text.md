@@ -18,16 +18,6 @@ speech sounds rather than how loud it is, so soft speech counts and a fan or typ
 
 ## Models
 
-```{image} /_static/screenshots/speech-models-light.webp
-:class: shot only-light
-:alt: The speech models
-```
-
-```{image} /_static/screenshots/speech-models-dark.webp
-:class: shot only-dark
-:alt: The speech models
-```
-
 No model ships with the app. The first press of the microphone offers the choice, and this page
 lists them to download, use or remove:
 

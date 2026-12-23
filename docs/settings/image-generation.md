@@ -38,9 +38,9 @@ Pistachio builds the same version itself and downloads it from
 
 ## Models
 
-Four models, from one that runs on any computer to one that needs a large one. Once you scanned
-this computer, the page marks the one suggested for it, and those that would be slow or too large
-here.
+Four models, from one that runs on any computer to ones that want a graphics card or a Mac with
+16 GB. Once you scanned this computer, the page marks the one suggested for it, and those that
+would be slow or too large here.
 
 | Tier | Model | Download | Picture | License |
 |---|---|---|---|---|

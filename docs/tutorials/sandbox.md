@@ -105,6 +105,9 @@ for you, and the pill never asks for passwords or keys.
 ## Good to know
 
 - Commands you run yourself with `!` aren't sandboxed. They're yours.
+- `docker` doesn't work in a sandboxed session, since a container could reach any of your files.
+  You can allow it by adding its socket to the folders you allow (see
+  [Files](../settings/sandboxing-and-security.md#files)).
 - Settings apply from the next command, also in running sessions.
 - A folder's own `.pi` extensions and MCP servers load only once you trust the folder (see
   [A folder's own pi files](../settings/sandboxing-and-security.md#a-folders-own-pi-files)).

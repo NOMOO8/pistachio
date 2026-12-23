@@ -21,16 +21,6 @@ say leaves it**: no audio is sent anywhere, to Pistachio or anyone else.
 3. The download asks first and shows its files and sizes. It runs in the background; the × beside
    its bar cancels it.
 
-```{image} /_static/screenshots/speech-models-light.webp
-:class: shot only-light
-:alt: The speech models
-```
-
-```{image} /_static/screenshots/speech-models-dark.webp
-:class: shot only-dark
-:alt: The speech models
-```
-
 You can download, switch or remove models later under
 [Settings → Speech to text](../settings/speech-to-text.md).
 

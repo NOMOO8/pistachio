@@ -41,7 +41,6 @@ All notable changes to Pistachio are listed here. The format follows
   checked alone, so two links together (`x` → `.`, then `x/y` → `..`) could lead out. Links are
   now made after every file is in place. The archives are pinned by checksum, so this hardens
   rather than closes a hole.
-
 - **A sandboxed command can't open more folders for the next one.** The sandbox's rules are worked
   out for every command, and a command could replace `.git` or a folder it may change with a link
   to another folder, which the next command could then use. Links to files that don't exist yet
