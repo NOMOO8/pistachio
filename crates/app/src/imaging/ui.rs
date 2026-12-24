@@ -504,6 +504,7 @@ fn details(model: &'static ImageModel, engine: Option<&'static EngineBuild>) -> 
     // The engine's archives stay, and are unpacked beside them.
     let disk_size = size + engine.map_or(0, |build| build.size() * 2);
     let from_engine = engine.is_some();
+    let engine_credit = widgets::i18n::t("and the engine (MIT) ");
     Details {
         on: None,
         intro: widgets::i18n::tf(
@@ -519,7 +520,7 @@ fn details(model: &'static ImageModel, engine: Option<&'static EngineBuild>) -> 
              at any time. License: {}.",
             &[
                 if from_engine {
-                    &widgets::i18n::t("and the engine (MIT) ")
+                    engine_credit.as_str()
                 } else {
                     ""
                 },
