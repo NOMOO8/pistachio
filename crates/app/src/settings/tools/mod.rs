@@ -43,7 +43,7 @@ use context_meter::{dot, meter, shades};
 use texts::{editable_text, model_text};
 
 pub(super) fn page() -> SettingPage {
-    SettingPage::new("Tools")
+    SettingPage::new(widgets::i18n::t("Tools"))
         .icon(AppIcon::Wrench)
         .topics([
             "function",
@@ -64,14 +64,14 @@ pub(super) fn page() -> SettingPage {
             "remove a tool",
             "descriptions",
         ])
-        .description(
+        .description(widgets::i18n::t(
             "What the model can use in each mode, and how much of its context that takes: every \
              tool's description goes along with each message. Changes apply to conversations \
              started afterwards.",
-        )
+        ))
         .group(
             SettingGroup::new()
-                .title("Chat")
+                .title(widgets::i18n::t("Chat"))
                 .topics([
                     "web search",
                     "calculator",
@@ -85,7 +85,9 @@ pub(super) fn page() -> SettingPage {
                     "remove",
                     "disable Python",
                 ])
-                .description("No file or shell tools: chats cannot touch your computer.")
+                .description(widgets::i18n::t(
+                    "No file or shell tools: chats cannot touch your computer.",
+                ))
                 .item(
                     SettingItem::render(|_, window, cx| section(Mode::Chat, window, cx)).keywords(
                         [
@@ -102,7 +104,7 @@ pub(super) fn page() -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Code")
+                .title(widgets::i18n::t("Code"))
                 .topics([
                     "shell",
                     "terminal",
@@ -124,12 +126,12 @@ pub(super) fn page() -> SettingPage {
                     "create files",
                     "run commands",
                 ])
-                .description(
+                .description(widgets::i18n::t(
                     "pi's tools and your extensions', in sessions on this computer. The optional \
                      ones are off until you turn them on; the sandbox checks them like read. \
                      request_user_help is offered only while the sandbox is on, and \
                      generate_image needs a model from Settings → Image generation.",
-                )
+                ))
                 .item(
                     SettingItem::render(|_, window, cx| section(Mode::Code, window, cx)).keywords(
                         [
@@ -182,7 +184,7 @@ fn section(mode: Mode, window: &mut Window, cx: &mut App) -> AnyElement {
             .into_any_element()
     };
     let tools = match listing {
-        Listing::Asking => return note("Asking pi…".into(), cx.theme().muted_foreground),
+        Listing::Asking => return note(widgets::i18n::t("Asking pi…"), cx.theme().muted_foreground),
         Listing::Failed(error) => return note(error, palette(cx).warning),
         Listing::Listed(tools) => tools,
     };
@@ -222,7 +224,7 @@ fn section(mode: Mode, window: &mut Window, cx: &mut App) -> AnyElement {
                 .w_full()
                 .when(shown.is_empty(), |this| {
                     this.child(note(
-                        "No tools: the model can only answer.".into(),
+                        widgets::i18n::t("No tools: the model can only answer."),
                         theme.muted_foreground,
                     ))
                 })
@@ -255,9 +257,9 @@ fn section(mode: Mode, window: &mut Window, cx: &mut App) -> AnyElement {
         )
         .when(!left_out.is_empty() && mode == Mode::Code, |this| {
             this.child(note(
-                format!(
+                widgets::i18n::tf(
                     "pi also has {}, which Code sessions don't offer.",
-                    list(&left_out)
+                    &[&list(&left_out).as_str()],
                 ),
                 theme.muted_foreground,
             ))
@@ -323,7 +325,7 @@ fn row(info: &RowInfo, tool: &Tool, edit: Option<Edit>, cx: &App) -> AnyElement 
             })
             .xsmall(),
         )
-        .child("What the model sees")
+        .child(widgets::i18n::t("What the model sees"))
         .on_click({
             let name = name.clone();
             move |_, _, cx| {
@@ -338,14 +340,14 @@ fn row(info: &RowInfo, tool: &Tool, edit: Option<Edit>, cx: &App) -> AnyElement 
                 let name = name.clone();
                 move |on, window, cx| switch_tool(mode, &name, on, window, cx)
             },
-            Some(format!("Offer {} to the model", tool.name).into()),
+            Some(widgets::i18n::tf("Offer {} to the model", &[&tool.name.as_str()]).into()),
             cx,
         )
     });
     let size = if off {
-        "off".to_owned()
+        widgets::i18n::t("off")
     } else {
-        format!("≈ {} tokens", tokens(tool.context_chars()))
+        widgets::i18n::tf("≈ {} tokens", &[&tokens(tool.context_chars()).as_str()])
     };
     let dimmed = |color: Hsla| if off { color.opacity(0.55) } else { color };
     v_flex()
@@ -384,18 +386,18 @@ fn row(info: &RowInfo, tool: &Tool, edit: Option<Edit>, cx: &App) -> AnyElement 
                                 .child(tag(info.origin.clone(), muted))
                                 .when(info.offer == Offer::WithWebSearch, |this| {
                                     this.child(tag(
-                                        "While web search is on".into(),
+                                        widgets::i18n::t("While web search is on"),
                                         palette(cx).accent,
                                     ))
                                 })
                                 .when(matches!(info.offer, Offer::WithSandbox { .. }), |this| {
                                     this.child(tag(
-                                        "While the sandbox is on".into(),
+                                        widgets::i18n::t("While the sandbox is on"),
                                         palette(cx).accent,
                                     ))
                                 })
                                 .when(info.changed, |this| {
-                                    this.child(tag("Edited".into(), palette(cx).warning))
+                                    this.child(tag(widgets::i18n::t("Edited"), palette(cx).warning))
                                 }),
                         )
                         .child(

@@ -127,7 +127,7 @@ impl RenderOnce for Notice {
                         } else {
                             IconName::ChevronDown
                         })
-                        .label("Details")
+                        .label(crate::i18n::t("Details"))
                         .on_click(move |_, _, cx| {
                             open.update(cx, |open, cx| {
                                 *open = !*open;

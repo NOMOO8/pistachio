@@ -117,7 +117,9 @@ fn open_confirm(
     window.open_alert_dialog(cx, move |alert, _, _| {
         let button = |id: &'static str, label: &'static str, yes: bool| {
             let responder = responder.clone();
-            Button::new(id).label(label).on_click(move |_, window, cx| {
+            Button::new(id)
+                .label(widgets::i18n::t(&(label)))
+                .on_click(move |_, window, cx| {
                 responder.send(&ExtensionUiAnswer::Confirmed(yes), cx);
                 window.close_dialog(cx);
             })
@@ -216,7 +218,7 @@ fn open_text_dialog(
                     .w_full()
                     .justify_end()
                     .gap_2()
-                    .child(Button::new("ext-cancel").label("Cancel").on_click(
+                    .child(Button::new("ext-cancel").label(widgets::i18n::t("Cancel")).on_click(
                         move |_, window, cx| {
                             cancel.send(&ExtensionUiAnswer::Cancelled, cx);
                             window.close_dialog(cx);
@@ -225,7 +227,7 @@ fn open_text_dialog(
                     .child(
                         Button::new("ext-submit")
                             .primary()
-                            .label("Submit")
+                            .label(widgets::i18n::t("Submit"))
                             .on_click(move |_, window, cx| submit(window, cx)),
                     ),
             )

@@ -495,33 +495,37 @@ pub(super) fn mode_id(mode: Mode) -> &'static str {
 /// model.
 pub(super) fn summary(tool: &Tool) -> String {
     let known = match tool.name.as_str() {
-        "read" => "Reads a file, or looks at an image, in the folder.",
-        "bash" => "Runs a shell command in the folder.",
-        "edit" => "Changes part of a file by replacing exact text.",
-        "write" => "Creates a file, or replaces all of its content.",
-        "grep" => "Searches the contents of files, faster and tidier than grep in bash.",
-        "find" => "Finds files by name pattern.",
-        "ls" => "Lists a folder's contents.",
-        "codemode" => {
-            "Writes a short script that calls several tools at once and keeps only what matters."
-        }
-        sandbox::help::TOOL => {
-            "Asks you to do a step the sandbox blocks (it runs nothing) and tells the model your answer."
-        }
-        sandbox::monitor::TOOL => {
-            "Watches a command in the background (CI, builds, servers) and wakes the model when its output needs it."
-        }
-        image_gen::TOOL => {
-            "Makes a picture on this computer with the model from Settings → Image generation."
-        }
-        "powershell" => "Runs a PowerShell command.",
-        "web_search" => "Searches the web: titles, links and short snippets.",
-        "web_fetch" => "Reads a web page or PDF as text.",
-        "python" => "Runs short Python programs in a sealed sandbox: maths, text, dates, checks.",
-        _ => "",
+        "read" => widgets::i18n::t("Reads a file, or looks at an image, in the folder."),
+        "bash" => widgets::i18n::t("Runs a shell command in the folder."),
+        "edit" => widgets::i18n::t("Changes part of a file by replacing exact text."),
+        "write" => widgets::i18n::t("Creates a file, or replaces all of its content."),
+        "grep" => widgets::i18n::t(
+            "Searches the contents of files, faster and tidier than grep in bash.",
+        ),
+        "find" => widgets::i18n::t("Finds files by name pattern."),
+        "ls" => widgets::i18n::t("Lists a folder's contents."),
+        "codemode" => widgets::i18n::t(
+            "Writes a short script that calls several tools at once and keeps only what matters.",
+        ),
+        sandbox::help::TOOL => widgets::i18n::t(
+            "Asks you to do a step the sandbox blocks (it runs nothing) and tells the model your answer.",
+        ),
+        sandbox::monitor::TOOL => widgets::i18n::t(
+            "Watches a command in the background (CI, builds, servers) and wakes the model when its output needs it.",
+        ),
+        image_gen::TOOL => widgets::i18n::t(
+            "Makes a picture on this computer with the model from Settings → Image generation.",
+        ),
+        "powershell" => widgets::i18n::t("Runs a PowerShell command."),
+        "web_search" => widgets::i18n::t("Searches the web: titles, links and short snippets."),
+        "web_fetch" => widgets::i18n::t("Reads a web page or PDF as text."),
+        "python" => widgets::i18n::t(
+            "Runs short Python programs in a sealed sandbox: maths, text, dates, checks.",
+        ),
+        _ => String::new(),
     };
     if !known.is_empty() {
-        return known.to_owned();
+        return known;
     }
     let description = tool.description.trim();
     let first = description
@@ -561,5 +565,5 @@ pub(super) fn origin(tool: &Tool, app_dir: Option<&Path>) -> String {
             .map(|name| name.to_string_lossy().into_owned()),
         Some(stem) => Some(stem.to_owned()),
     };
-    name.unwrap_or_else(|| "extension".into())
+    name.unwrap_or_else(|| widgets::i18n::t("extension"))
 }

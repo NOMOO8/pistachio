@@ -81,22 +81,24 @@ impl HostFields {
         };
         let host = self.host.trim().to_owned();
         if host.is_empty() {
-            return Err("Enter a host name or IP address.".into());
+            return Err(widgets::i18n::t("Enter a host name or IP address.").into());
         }
         // ssh would read a leading `-` as one of its own options.
         let starts_with_dash = [&self.host, &self.user, &self.jump]
             .into_iter()
             .any(|text| text.trim().starts_with('-'));
         if starts_with_dash || host.chars().any(char::is_whitespace) {
-            return Err(
-                "Host, user and jump host cannot start with “-” (and the host has no spaces)."
-                    .into(),
-            );
+            return Err(widgets::i18n::t(
+                "Host, user and jump host cannot start with “-” (and the host has no spaces).",
+            )
+            .into());
         }
         let port = match optional(&self.port).map(|port| port.parse::<u16>()) {
             None => None,
             Some(Ok(port)) if port > 0 => Some(port),
-            Some(_) => return Err("The port must be a number between 1 and 65535.".into()),
+            Some(_) => {
+                return Err(widgets::i18n::t("The port must be a number between 1 and 65535.").into())
+            }
         };
         let label = optional(&self.name).unwrap_or_else(|| host.clone());
         let user = optional(&self.user);
@@ -164,18 +166,24 @@ impl HostForm {
         let from_config = |value: Option<String>, otherwise: &str| {
             value.map_or_else(
                 || otherwise.to_owned(),
-                |value| format!("{value} (from ~/.ssh/config)"),
+                |value| widgets::i18n::tf("{} (from ~/.ssh/config)", &[&value.as_str()]),
             )
         };
-        let user = from_config(values.and_then(|v| v.user.clone()), "User (optional)");
-        let port = values.map_or_else(|| "Port (22)".to_owned(), |v| v.port.to_string());
+        let user = from_config(
+            values.and_then(|v| v.user.clone()),
+            &widgets::i18n::t("User (optional)"),
+        );
+        let port = values.map_or_else(
+            || widgets::i18n::t("Port (22)"),
+            |v| v.port.to_string(),
+        );
         let identity = from_config(
             values.and_then(|v| v.identity_file.clone()),
-            "Key file, e.g. ~/.ssh/id_ed25519 (optional)",
+            &widgets::i18n::t("Key file, e.g. ~/.ssh/id_ed25519 (optional)"),
         );
         let jump = from_config(
             values.and_then(|v| v.proxy_jump.clone()),
-            "Jump host, e.g. user@bastion (optional)",
+            &widgets::i18n::t("Jump host, e.g. user@bastion (optional)"),
         );
         let mut input = |placeholder: &str, value: &str| {
             let (placeholder, value) = (placeholder.to_owned(), value.to_owned());
@@ -186,8 +194,8 @@ impl HostForm {
             })
         };
         Self {
-            name: input("Name (e.g. Build server)", &fields.name),
-            host: input("Host name or IP address", &fields.host),
+            name: input(&widgets::i18n::t("Name (e.g. Build server)"), &fields.name),
+            host: input(&widgets::i18n::t("Host name or IP address"), &fields.host),
             user: input(&user, &fields.user),
             port: input(&port, &fields.port),
             identity: input(&identity, &fields.identity),

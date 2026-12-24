@@ -148,11 +148,15 @@ pub(super) fn allowed_when_asked(web: bool, cx: &mut App) -> AnyElement {
         .text_xs()
         .text_color(muted)
         .child(if web {
-            "Asked the first time a conversation uses a site; \u{201c}Always\u{201d} adds it \
-             here."
+            widgets::i18n::t(
+                "Asked the first time a conversation uses a site; \u{201c}Always\u{201d} adds it \
+                 here.",
+            )
         } else {
-            "Asked the first time; \u{201c}Always\u{201d} adds it here. Force \
-             pushes, the default branch and signing are asked about separately."
+            widgets::i18n::t(
+                "Asked the first time; \u{201c}Always\u{201d} adds it here. Force \
+                 pushes, the default branch and signing are asked about separately.",
+            )
         })
         .into_any_element();
     if web {

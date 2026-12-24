@@ -183,7 +183,9 @@ impl Sidebar {
         // Pistachio always starts in Chat, on its start screen.
         let (mode, projects_tab) = (Mode::Chat, false);
         let filter = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(search_placeholder(mode, projects_tab))
+            InputState::new(window, cx).placeholder(widgets::i18n::t(&(search_placeholder(
+                mode, projects_tab,
+            ))))
         });
         let subscriptions = vec![
             cx.subscribe(&filter, |_, _, event: &InputEvent, cx| {
@@ -278,7 +280,11 @@ impl Sidebar {
             return;
         }
         self.filter.update(cx, |filter, cx| {
-            filter.set_placeholder(search_placeholder(mode, false), window, cx);
+            filter.set_placeholder(
+                widgets::i18n::t(&(search_placeholder(mode, false))),
+                window,
+                cx,
+            );
         });
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
@@ -292,7 +298,7 @@ impl Sidebar {
         }
         self.projects_tab = on;
         UiState::update(cx, |state| state.projects_tab = on);
-        let placeholder = search_placeholder(self.mode, on);
+        let placeholder = widgets::i18n::t(&(search_placeholder(self.mode, on)));
         self.filter.update(cx, |filter, cx| {
             filter.set_placeholder(placeholder, window, cx);
         });

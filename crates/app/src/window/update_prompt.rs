@@ -152,13 +152,13 @@ impl MainWindow {
             _ => os.unwrap_or_else(|| std::env::consts::OS.to_owned()),
         };
         let when = std::time::UNIX_EPOCH + Duration::from_secs(report.time);
-        let about = format!(
+        let about = widgets::i18n::tf(
             "Pistachio {} · {} ({}) · {} · {} ago",
-            report.version,
-            system.trim(),
-            std::env::consts::ARCH,
-            crate::app::crash::installed(),
-            widgets::relative_time(when, std::time::SystemTime::now()),
+            &[
+                &report.version, &system.trim(), &std::env::consts::ARCH, 
+                &crate::app::crash::installed(), 
+                &widgets::relative_time(when, &std::time::SystemTime::now()), 
+            ],
         );
         self.show_prompt(
             Prompt::Crash {
@@ -499,11 +499,11 @@ impl MainWindow {
         let sections = updates::notes::of_release(&release.notes);
         let current = updates::compared_version();
         let detail = match release.published.as_deref() {
-            Some(date) => format!(
-                "You have {current} · released {}",
-                updates::notes::long_date(date)
+            Some(date) => widgets::i18n::tf(
+                "You have {} · released {}",
+                &[&current, &updates::notes::long_date(date)],
             ),
-            None => format!("You have {current}"),
+            None => widgets::i18n::tf("You have {}", &[&current]),
         };
 
         // How far installing got, what went wrong, or why it is downloaded instead.
@@ -526,7 +526,10 @@ impl MainWindow {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child(format!("{reason} The download opens in your browser."))
+                    .child(format!(
+                        "{reason} {}",
+                        widgets::i18n::t("The download opens in your browser.")
+                    ))
                     .into_any_element(),
             ),
         };
@@ -543,11 +546,13 @@ impl MainWindow {
                     Button::new("update-now")
                         .icon(AppIcon::Download)
                         .label(if failed {
-                            "Try again".to_owned()
+                            widgets::i18n::t("Try again")
                         } else {
-                            format!("Update to {version}")
+                            widgets::i18n::tf("Update to {}", &[&version])
                         })
-                        .tooltip("Pistachio closes, installs the update and opens again"),
+                        .tooltip(widgets::i18n::t(
+                            "Pistachio closes, installs the update and opens again",
+                        )),
                     cx,
                 ),
                 cx,
@@ -563,7 +568,7 @@ impl MainWindow {
             Err(_) => release_sheet::tinted(
                 Button::new("update-download")
                     .icon(AppIcon::Download)
-                    .label("Download"),
+                    .label(widgets::i18n::t("Download")),
                 cx,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -579,7 +584,7 @@ impl MainWindow {
 
         v_flex()
             .child(release_sheet::header(
-                format!("Pistachio {version} is ready"),
+                widgets::i18n::tf("Pistachio {} is ready", &[&version]),
                 detail,
                 Some(release.page_url.clone()),
                 cx,
@@ -605,7 +610,7 @@ impl MainWindow {
                                         .active(cx.theme().secondary_active),
                                 )
                                 .px_1()
-                                .label("Skip this version")
+                                .label(widgets::i18n::t("Skip this version"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let version = version.clone();
                                     AppSettings::update(cx, |s| s.skipped_version = Some(version));
@@ -617,7 +622,7 @@ impl MainWindow {
                     .when(browser, |this| {
                         this.child(
                             Button::new("update-browser")
-                                .label("Download instead")
+                                .label(widgets::i18n::t("Download instead"))
                                 .on_click(move |_, _, cx| cx.open_url(&fallback)),
                         )
                     })
@@ -625,7 +630,7 @@ impl MainWindow {
                         Button::new("update-later")
                             .form_other(cx)
                             .bg(transparent_black())
-                            .label("Later")
+                            .label(widgets::i18n::t("Later"))
                             .disabled(working)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.dismiss_update_prompt(cx);
@@ -695,7 +700,7 @@ fn render_sharing(
                 .id(SharedString::from(format!("sharing-{title}")))
                 .role(Role::Button)
                 .aria_selected(picked)
-                .aria_label(SharedString::from(title))
+                .aria_label(SharedString::from(widgets::i18n::t(&(title))))
                 .gap_3()
                 .px_3()
                 .py_2p5()
@@ -725,9 +730,9 @@ fn render_sharing(
                                 .text_sm()
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(foreground)
-                                .child(title),
+                                .child(widgets::i18n::t(&(title))),
                         )
-                        .child(div().text_xs().text_color(muted).child(detail)),
+                        .child(div().text_xs().text_color(muted).child(widgets::i18n::t(&(detail)))),
                 )
                 .child(
                     div()
@@ -750,8 +755,8 @@ fn render_sharing(
         .gap_4()
         .child(header(
             AppIcon::Users,
-            format!("How should “{name}” share?"),
-            "You can change this later in the project's settings.".to_owned(),
+            widgets::i18n::tf("How should “{}” share?", &[&name]),
+            widgets::i18n::t("You can change this later in the project's settings."),
             cx,
         ))
         .child(rows)
@@ -759,7 +764,7 @@ fn render_sharing(
             h_flex().w_full().justify_center().child(
                 Button::new("sharing-continue")
                     .primary()
-                    .label("Continue")
+                    .label(widgets::i18n::t("Continue"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(Prompt::Sharing {
                             project, choice, ..
@@ -782,8 +787,11 @@ fn render_whats_new(
 ) -> AnyElement {
     v_flex()
         .child(release_sheet::header(
-            "Pistachio is up to date",
-            format!("Now {version}, updated from {from}"),
+            widgets::i18n::t("Pistachio is up to date"),
+            widgets::i18n::tf(
+                "Now {}, updated from {}",
+                &[&version.to_string(), &from.to_string()],
+            ),
             Some(format!("{RELEASES_URL}/tag/v{version}")),
             cx,
         ))
@@ -795,7 +803,10 @@ fn render_whats_new(
         ))
         .child(
             release_sheet::footer(cx).justify_center().child(
-                release_sheet::tinted(Button::new("whats-new-done").label("Continue"), cx)
+                release_sheet::tinted(
+                    Button::new("whats-new-done").label(widgets::i18n::t("Continue")),
+                    cx,
+                )
                     .px(px(40.))
                     .on_click(cx.listener(|this, _, _, cx| this.dismiss_update_prompt(cx))),
             ),
@@ -869,14 +880,16 @@ fn render_crash(
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(foreground)
                         .child(if report.hung() {
-                            "Pistachio stopped responding last time"
+                            widgets::i18n::t("Pistachio stopped responding last time")
                         } else {
-                            "Pistachio crashed last time"
+                            widgets::i18n::t("Pistachio crashed last time")
                         }),
                 )
                 .child(div().text_sm().text_center().text_color(muted).child(
-                    "Report on GitHub opens an issue with the whole report filled in. You only \
-                     press Submit.",
+                    widgets::i18n::t(
+                        "Report on GitHub opens an issue with the whole report filled in. You \
+                         only press Submit.",
+                    ),
                 )),
         )
         .child(
@@ -904,9 +917,9 @@ fn render_crash(
                     Button::new("crash-details")
                         .quiet(cx)
                         .label(if details {
-                            "Hide the full report"
+                            widgets::i18n::t("Hide the full report")
                         } else {
-                            "Show the full report"
+                            widgets::i18n::t("Show the full report")
                         })
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(Prompt::Crash { details, .. }) = this.update_prompt.as_mut()
@@ -920,7 +933,7 @@ fn render_crash(
                 .child(
                     Button::new("crash-dismiss")
                         .quiet(cx)
-                        .label("Not now")
+                        .label(widgets::i18n::t("Not now"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.dismiss_update_prompt(cx);
                         })),
@@ -928,7 +941,7 @@ fn render_crash(
                 .child(
                     Button::new("crash-report-issue")
                         .light(AppIcon::Github, cx)
-                        .label("Report on GitHub")
+                        .label(widgets::i18n::t("Report on GitHub"))
                         .on_click(cx.listener(|this, _, _, cx| this.report_crash(cx))),
                 ),
         )
@@ -998,19 +1011,22 @@ fn progress_bar(step: &Step) -> Bar {
 pub(super) fn render_progress(step: &Step, accent: Hsla, track: Hsla, muted: Hsla) -> AnyElement {
     let label = match step {
         Step::Downloading { received, total } if *total > 0 => format!(
-            "Downloading… {} of {}{}",
-            crate::ui::download::size_label(*received),
-            crate::ui::download::size_label(*total),
+            "{}{}",
+            widgets::i18n::tf(
+                "Downloading… {} of {}",
+                &[
+                    &crate::ui::download::size_label(*received),
+                    &crate::ui::download::size_label(*total),
+                ],
+            ),
             crate::ui::download::rate_text("app-update", *received, *total)
                 .map_or_default(|rate| format!(" · {rate}"))
         ),
-        Step::Downloading { received, .. } => {
-            format!(
-                "Downloading… {}",
-                crate::ui::download::size_label(*received)
-            )
-        }
-        Step::Preparing(text) | Step::Installing(text) => (*text).to_owned(),
+        Step::Downloading { received, .. } => widgets::i18n::tf(
+            "Downloading… {}",
+            &[&crate::ui::download::size_label(*received)],
+        ),
+        Step::Preparing(text) | Step::Installing(text) => widgets::i18n::t(&(text)),
     };
     let fill = div().h_full().rounded_full().bg(accent);
     let fill = match progress_bar(step) {

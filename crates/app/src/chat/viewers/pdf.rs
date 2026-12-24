@@ -95,7 +95,9 @@ impl PdfViewer {
                         viewer: Arc::new(Mutex::new(viewer)),
                         sizes,
                     },
-                    Err(error) => State::Failed(format!("It cannot be shown: {error}.").into()),
+                    Err(error) => State::Failed(
+                        widgets::i18n::tf("It cannot be shown: {}.", &[&error.to_string()]).into(),
+                    ),
                 };
                 cx.notify();
             });
@@ -391,7 +393,9 @@ impl PdfViewer {
             let target = link.target.clone();
             let tooltip: SharedString = match &target {
                 Target::Uri(uri) => uri.clone().into(),
-                Target::Page { page, .. } => format!("Page {}", page + 1).into(),
+                Target::Page { page, .. } => {
+                    widgets::i18n::tf("Page {}", &[&(page + 1).to_string()]).into()
+                }
             };
             div()
                 .id(("pdf-link", index))
@@ -438,7 +442,7 @@ impl PdfViewer {
                         .justify_center()
                         .text_sm()
                         .text_color(palette(cx).subtle)
-                        .child("This page can't be shown"),
+                        .child(widgets::i18n::t("This page can't be shown")),
                 )
             })
             .children(links)
@@ -452,7 +456,7 @@ impl PdfViewer {
                 error.clone(),
                 Button::new("open-elsewhere")
                     .form_other(cx)
-                    .label("Open in another app")
+                    .label(widgets::i18n::t("Open in another app"))
                     .on_click(cx.listener(|this, _, _, cx| cx.open_with_system(&this.path))),
                 cx,
             )
@@ -502,7 +506,7 @@ impl PdfViewer {
                         .small()
                         .w(px(52.))
                         .label(format!("{:.0}%", scale * 100.))
-                        .tooltip("Fill the width")
+                        .tooltip(widgets::i18n::t("Fill the width"))
                         .on_click(cx.listener(|this, _, _, cx| this.zoom_to(None, 0., cx))),
                 )
                 .child(

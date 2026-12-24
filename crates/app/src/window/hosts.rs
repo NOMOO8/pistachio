@@ -143,7 +143,7 @@ impl MainWindow {
             );
         open_form_dialog(None, window, cx, move |dialog, _, _| {
             dialog
-                .title("Add SSH connection")
+                .title(widgets::i18n::t("Add SSH connection"))
                 .w(px(480.))
                 .child(add.clone())
         });
@@ -173,9 +173,9 @@ impl MainWindow {
         self.moving = None;
         let label = crate::hosts::hosts(cx).read(cx).label(&host);
         let title = if auto_open {
-            format!("Connecting to {label}")
+            widgets::i18n::tf("Connecting to {}", &[&label])
         } else {
-            format!("Open a folder on {label}")
+            widgets::i18n::tf("Open a folder on {}", &[&label])
         };
         let flow = cx.new(|cx| ConnectFlow::new(host, auto_open, window, cx));
         self.dialog_subscription = Some(cx.subscribe_in(
@@ -225,8 +225,11 @@ impl MainWindow {
     ) {
         use crate::models::dialog::{ModelsDialog, ModelsDialogEvent};
         let title = match &host {
-            Some(host) => format!("Models on {}", crate::hosts::hosts(cx).read(cx).label(host)),
-            None => "Models".to_owned(),
+            Some(host) => widgets::i18n::tf(
+                "Models on {}",
+                &[&crate::hosts::hosts(cx).read(cx).label(host)],
+            ),
+            None => widgets::i18n::t("Models"),
         };
         // The visible session's pi reads this file.
         let visible = !self.welcome && self.models_host(cx) == host;
@@ -300,13 +303,15 @@ impl MainWindow {
             self.models_reload.retain(|pending| pending.chat != chat);
             self.models_reload.push(PendingReload { chat, select });
             let message = match reason {
-                ReloadReason::Models => {
-                    "Saved models.json. pi reloads it when the current turn finishes."
+                ReloadReason::Models => widgets::i18n::t(
+                    "Saved models.json. pi reloads it when the current turn finishes.",
+                ),
+                ReloadReason::Skills => widgets::i18n::t(
+                    "Saved. pi reloads its skills when the current turn finishes.",
+                ),
+                ReloadReason::Asked => {
+                    widgets::i18n::t("pi restarts when the current turn finishes.")
                 }
-                ReloadReason::Skills => {
-                    "Saved. pi reloads its skills when the current turn finishes."
-                }
-                ReloadReason::Asked => "pi restarts when the current turn finishes.",
             };
             window.push_notification(message, cx);
             return;
@@ -419,7 +424,7 @@ impl MainWindow {
         open_form_dialog(None, window, cx, move |dialog, _, cx| {
             let hosts = crate::hosts::hosts(cx);
             let Some(saved) = hosts.read(cx).get(&host).cloned() else {
-                return dialog.title("Connection removed");
+                return dialog.title(widgets::i18n::t("Connection removed"));
             };
             let status = hosts.read(cx).status(&host);
             let connected = status.is_connected();
@@ -443,7 +448,7 @@ impl MainWindow {
             // The header: no buttons (the dialog's ✕ is at its right).
             let address = saved.target.display();
             let line = if failed {
-                format!("Can't connect · {address}")
+                widgets::i18n::tf("Can't connect · {}", &[&address.to_string()])
             } else {
                 format!("{} · {address}", crate::hosts::ui::status_text(&status))
             };
@@ -492,7 +497,9 @@ impl MainWindow {
                     .child(
                         div()
                             .text_color(palette.error)
-                            .child("Pistachio couldn't reach this device."),
+                            .child(widgets::i18n::t(
+                                "Pistachio couldn't reach this device.",
+                            )),
                     )
                     .child(
                         div()
@@ -501,7 +508,7 @@ impl MainWindow {
                             .cursor_pointer()
                             .text_color(palette.info)
                             .hover(|style| style.underline())
-                            .child("Open SSH connections")
+                            .child(widgets::i18n::t("Open SSH connections"))
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
                                 let _ = this.update(cx, |this, cx| {
@@ -529,7 +536,7 @@ impl MainWindow {
                 Button::new("host-view-manage")
                     .form_other(cx)
                     .small()
-                    .label("Manage")
+                    .label(widgets::i18n::t("Manage"))
                     .dropdown_caret(true)
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
                         let handle = window.window_handle();
@@ -544,8 +551,9 @@ impl MainWindow {
                                         if let Err(error) = result {
                                             let _ = handle.update(cx, |_, window, cx| {
                                                 window.push_notification(
-                                                    Notification::error(format!(
-                                                        "Couldn't do that: {error}"
+                                                    Notification::error(widgets::i18n::tf(
+                                                        "Couldn't do that: {}",
+                                                        &[&error.to_string()],
                                                     )),
                                                     cx,
                                                 );
@@ -560,9 +568,9 @@ impl MainWindow {
                         let (this, host, name) = (this.clone(), host.clone(), name.clone());
                         menu.item(
                             PopupMenuItem::new(if running {
-                                "Pause file sharing"
+                                widgets::i18n::t("Pause file sharing")
                             } else {
-                                "Resume file sharing"
+                                widgets::i18n::t("Resume file sharing")
                             })
                             .icon(if running {
                                 Icon::new(IconName::Pause)
@@ -585,7 +593,9 @@ impl MainWindow {
                             PopupMenuItem::element(move |_, _| {
                                 div()
                                     .text_color(red)
-                                    .child("Remove file sharing from device…")
+                                    .child(widgets::i18n::t(
+                                        "Remove file sharing from device…",
+                                    ))
                             })
                             .icon(Icon::from(AppIcon::Trash).text_color(red))
                             .on_click(move |_, window, cx| {
@@ -607,7 +617,9 @@ impl MainWindow {
                         .child(
                             Checkbox::new("host-view-autostart")
                                 .checked(found.autostart)
-                                .label("Start file sharing upon device start")
+                                .label(widgets::i18n::t(
+                                    "Start file sharing upon device start",
+                                ))
                                 .on_click(move |checked: &bool, window, cx| {
                                     let handle = window.window_handle();
                                     crate::projects::file_servers::control(
@@ -630,7 +642,9 @@ impl MainWindow {
                                 }),
                         )
                         .child(div().pl(px(25.)).text_xs().text_color(muted).child(
-                            "So the people in its projects can sync after the device restarts.",
+                            widgets::i18n::t(
+                                "So the people in its projects can sync after the device restarts.",
+                            ),
                         ))
                 });
             let top = match &found {
@@ -647,7 +661,11 @@ impl MainWindow {
                             } else {
                                 muted
                             }))
-                            .child(if found.running { "Running" } else { "Paused" })
+                            .child(if found.running {
+                                widgets::i18n::t("Running")
+                            } else {
+                                widgets::i18n::t("Paused")
+                            })
                             .child(
                                 div()
                                     .text_xs()
@@ -678,12 +696,12 @@ impl MainWindow {
                 .iter()
                 .map(|project| {
                     let people = match project.people {
-                        1 => "1 person".to_owned(),
-                        n => format!("{n} people"),
+                        1 => widgets::i18n::t("1 person"),
+                        n => widgets::i18n::tf("{} people", &[&n.to_string()]),
                     };
                     let files = match project.files {
-                        1 => "1 file".to_owned(),
-                        n => format!("{n} files"),
+                        1 => widgets::i18n::t("1 file"),
+                        n => widgets::i18n::tf("{} files", &[&n.to_string()]),
                     };
                     let remove = {
                         let (this, id) = (this.clone(), project.id.clone());
@@ -694,7 +712,7 @@ impl MainWindow {
                             });
                         }
                     };
-                    let label = format!("Remove {}", project.name);
+                    let label = widgets::i18n::tf("Remove {}", &[&project.name]);
                     h_flex()
                         .gap_2p5()
                         .py_2()
@@ -752,7 +770,7 @@ impl MainWindow {
                             .mb_2()
                             .text_sm()
                             .text_color(muted)
-                            .child("File sharing"),
+                            .child(widgets::i18n::t("File sharing")),
                     )
                     .child(card)
                     .children(autostart),
@@ -825,31 +843,38 @@ impl MainWindow {
         let projects = crate::projects::file_servers::projects_at(cx, &place);
         let shared = match projects.len() {
             0 => String::new(),
-            1 => format!(
+            1 => widgets::i18n::tf(
                 " “{}” stays on this computer as a local project, and the people in it lose \
                  access.",
-                projects[0]
+                &[&projects[0]],
             ),
-            _ => format!(
-                " {} stay on this computer as local projects, and the people in them lose \
-                 access.",
-                projects
+            _ => {
+                let names = projects
                     .iter()
                     .map(|name| format!("“{name}”"))
                     .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+                    .join(", ");
+                widgets::i18n::tf(
+                    " {} stay on this computer as local projects, and the people in them lose \
+                     access.",
+                    &[&names],
+                )
+            }
         };
-        let description = format!(
-            "File sharing is stopped and deleted from {name}, with the files it keeps there.{shared}"
+        let description = widgets::i18n::tf(
+            "File sharing is stopped and deleted from {}, with the files it keeps there.{}",
+            &[&name, &shared],
         );
         window.open_alert_dialog(cx, move |alert, _, _| {
             let place = place.clone();
             alert
-                .title(format!("Remove file sharing from {name}?"))
+                .title(widgets::i18n::tf(
+                    "Remove file sharing from {}?",
+                    &[&name],
+                ))
                 .description(description.clone())
                 .confirm()
-                .ok_text("Remove")
+                .ok_text(widgets::i18n::t("Remove"))
                 .ok_variant(ButtonVariant::Danger)
                 .on_ok(move |_, window, cx| {
                     let handle = window.window_handle();
@@ -859,12 +884,16 @@ impl MainWindow {
                         remote::fileshare::FileshareAction::Remove,
                         move |result, cx| {
                             let notification = match result {
-                                Ok(None) => Notification::success("File sharing removed"),
-                                Ok(Some(kept)) => Notification::success(format!(
-                                    "File sharing removed. Its files are still in {kept}."
+                                Ok(None) => {
+                                    Notification::success(widgets::i18n::t("File sharing removed"))
+                                }
+                                Ok(Some(kept)) => Notification::success(widgets::i18n::tf(
+                                    "File sharing removed. Its files are still in {}.",
+                                    &[&kept],
                                 )),
-                                Err(error) => Notification::error(format!(
-                                    "Couldn't remove file sharing: {error}"
+                                Err(error) => Notification::error(widgets::i18n::tf(
+                                    "Couldn't remove file sharing: {}",
+                                    &[&error.to_string()],
                                 )),
                             };
                             let _ = handle.update(cx, |_, window, cx| {
@@ -911,7 +940,7 @@ impl MainWindow {
         ));
         open_form_dialog(None, window, cx, move |dialog, _, _| {
             dialog
-                .title(format!("Change {label}"))
+                .title(widgets::i18n::tf("Change {}", &[&label]))
                 .w(px(480.))
                 .child(edit.clone())
         });
@@ -958,16 +987,18 @@ impl MainWindow {
         }
         let label = crate::hosts::hosts(cx).read(cx).label(host);
         let title = if verb == "Disconnect" {
-            format!("Disconnect from {label}?")
+            widgets::i18n::tf("Disconnect from {}?", &[&label])
         } else {
-            format!("Reconnect to {label}?")
+            widgets::i18n::tf("Reconnect to {}?", &[&label])
         };
         let description = if working == 1 {
-            "pi is working in a session there and stops. You can resume the session later."
-                .to_owned()
+            widgets::i18n::t(
+                "pi is working in a session there and stops. You can resume the session later.",
+            )
         } else {
-            format!(
-                "pi is working in {working} sessions there and stops. You can resume them later."
+            widgets::i18n::tf(
+                "pi is working in {} sessions there and stops. You can resume them later.",
+                &[&working.to_string()],
             )
         };
         let then = std::rc::Rc::new(then);
@@ -977,7 +1008,7 @@ impl MainWindow {
                 .title(title.clone())
                 .description(description.clone())
                 .confirm()
-                .ok_text(verb)
+                .ok_text(widgets::i18n::t(&(verb)))
                 .ok_variant(component::button::ButtonVariant::Danger)
                 .on_ok(move |_, _, cx| {
                     then(cx);
@@ -1001,7 +1032,7 @@ impl MainWindow {
         ));
         open_form_dialog(None, window, cx, move |dialog, _, _| {
             dialog
-                .title("SSH connections")
+                .title(widgets::i18n::t("SSH connections"))
                 .w(px(560.))
                 .child(manage.clone())
         });

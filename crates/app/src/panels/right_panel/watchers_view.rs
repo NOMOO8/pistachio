@@ -40,11 +40,17 @@ pub(super) fn elapsed(ms: u64) -> String {
 /// The footer: the hour's wake-ups.
 pub(super) fn wakes_line(state: &State) -> String {
     if state.paused_until.is_some() {
-        format!("Wake-ups wait: this hour's {} are used", state.wakes_limit)
+        widgets::i18n::tf(
+            "Wake-ups wait: this hour's {} are used",
+            &[&state.wakes_limit.to_string()],
+        )
     } else {
-        format!(
+        widgets::i18n::tf(
             "{} of {} wake-ups used this hour",
-            state.wakes_used, state.wakes_limit
+            &[
+                &state.wakes_used.to_string(),
+                &state.wakes_limit.to_string(),
+            ],
         )
     }
 }
@@ -76,7 +82,7 @@ pub(super) fn render(state: &State, cx: &mut Context<RightPanel>) -> AnyElement 
                             .py_3()
                             .text_xs()
                             .text_color(muted)
-                            .child("Nothing is being watched now."),
+                            .child(widgets::i18n::t("Nothing is being watched now.")),
                     )
                 })
                 .when(!ended.is_empty(), |this| {
@@ -87,7 +93,7 @@ pub(super) fn render(state: &State, cx: &mut Context<RightPanel>) -> AnyElement 
                             .pb_1()
                             .text_xs()
                             .text_color(muted)
-                            .child(format!("Ended ({})", ended.len())),
+                            .child(widgets::i18n::tf("Ended ({})", &[&ended.len().to_string()])),
                     )
                     .children(
                         ended
@@ -118,7 +124,11 @@ fn running_row(watcher: &Watcher, now: u64, cx: &mut Context<RightPanel>) -> Any
     let id = watcher.id.clone();
     let mut wakes = watcher.wakes_when();
     if watcher.wakes > 0 {
-        let _ = write!(wakes, " · woke {}×", watcher.wakes);
+        let _ = write!(
+            wakes,
+            " · {}",
+            widgets::i18n::tf("woke {}×", &[&watcher.wakes.to_string()])
+        );
     }
     let tail = &watcher.tail[watcher.tail.len().saturating_sub(TAIL)..];
     v_flex()
@@ -153,8 +163,8 @@ fn running_row(watcher: &Watcher, now: u64, cx: &mut Context<RightPanel>) -> Any
                         .quiet(cx)
                         .xsmall()
                         .icon(IconName::Square)
-                        .accessibility_label("Stop watching")
-                        .tooltip("Stop watching")
+                        .accessibility_label(widgets::i18n::t("Stop watching"))
+                        .tooltip(widgets::i18n::t("Stop watching"))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(RightPanelEvent::StopWatcher(id.clone()));
                         })),
@@ -202,7 +212,11 @@ fn running_row(watcher: &Watcher, now: u64, cx: &mut Context<RightPanel>) -> Any
 fn ended_row(watcher: &Watcher, foreground: Hsla, muted: Hsla) -> AnyElement {
     let mut outcome = watcher.outcome().unwrap_or_default();
     if watcher.wakes > 0 {
-        let _ = write!(outcome, " · woke {}×", watcher.wakes);
+        let _ = write!(
+            outcome,
+            " · {}",
+            widgets::i18n::tf("woke {}×", &[&watcher.wakes.to_string()])
+        );
     }
     h_flex()
         .px_3()

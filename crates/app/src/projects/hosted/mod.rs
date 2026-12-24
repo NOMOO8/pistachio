@@ -106,7 +106,7 @@ pub fn my_name(cx: &App) -> String {
                 .ok()
                 .filter(|value| !value.trim().is_empty())
         })
-        .unwrap_or_else(|| "Someone".to_owned())
+        .unwrap_or_else(|| widgets::i18n::t("Someone"))
 }
 
 /// A project on a file server as the [`Remote`] a sync round works with: ids are paths.
@@ -336,7 +336,7 @@ pub fn install_on(
                         },
                     )
                     .map_err(|error| anyhow::anyhow!("{error}"))?;
-                let _ = steps_tx.try_send("Reaching file sharing".to_owned());
+                let _ = steps_tx.try_send(widgets::i18n::t("Reaching file sharing"));
                 drop(steps_tx);
                 wait_for(&client, &installed.id)?;
                 Ok::<_, anyhow::Error>(installed)
@@ -390,7 +390,7 @@ pub fn install_here(
                 result
                     .map(|id| Server {
                         host: id,
-                        device: "This device".to_owned(),
+                        device: widgets::i18n::t("This device"),
                         ssh: None,
                     })
                     .map_err(|error| friendly(&error)),
@@ -594,7 +594,10 @@ fn change(
         .and_then(|project| project.shared.as_ref())
         .and_then(|shared| shared.hosted.clone())
     else {
-        return done(Err("This project isn't on a device of yours.".into()), cx);
+        return done(
+            Err(widgets::i18n::t("This project isn't on a device of yours.")),
+            cx,
+        );
     };
     let fileshare = fileshare(cx);
     let id = id.to_owned();
@@ -656,7 +659,7 @@ pub fn invite_link(
             move |result, cx| {
                 let result = result.and_then(|response| match response {
                     Response::Invited { invite, secret } => Ok((invite.id, link(&host, &secret))),
-                    _ => Err("The device didn't make the invitation.".to_owned()),
+                    _ => Err(widgets::i18n::t("The device didn't make the invitation.")),
                 });
                 if let Ok((invite, link)) = &result {
                     keep_link(cx, &id, invite, link);
@@ -825,16 +828,22 @@ pub fn join(cx: &mut App, link: Link) {
                     let name = existing.name.clone();
                     notify(
                         cx,
-                        Notification::info(format!("You are already in \u{201c}{name}\u{201d}.")),
+                        Notification::info(widgets::i18n::tf(
+                            "You are already in \u{201c}{}\u{201d}.",
+                            &[&name.as_str()],
+                        )),
                     );
                     return;
                 }
                 ask_to_join(cx, fileshare, link, project_name, owner_name);
             }
-            Ok(_) => notify(cx, Notification::error("That isn't an invitation.")),
+            Ok(_) => notify(cx, Notification::error(widgets::i18n::t("That isn't an invitation."))),
             Err(error) => notify(
                 cx,
-                Notification::error(format!("Couldn't join the project. {}", friendly(&error))),
+                Notification::error(widgets::i18n::tf(
+                    "Couldn't join the project. {}",
+                    &[&friendly(&error).as_str()],
+                )),
             ),
         });
     })
@@ -855,22 +864,26 @@ fn ask_to_join(
         return;
     };
     let owner = if owner_name.trim().is_empty() {
-        "Someone".to_owned()
+        widgets::i18n::t("Someone")
     } else {
         owner_name
     };
-    let description = format!(
-        "{owner} invited you. Its files are on {owner}'s device and download to this computer, \
-         and what you add to it is shared with its members."
+    let description = widgets::i18n::tf(
+        "{} invited you. Its files are on {}'s device and download to this computer, \
+         and what you add to it is shared with its members.",
+        &[&owner.as_str(), &owner.as_str()],
     );
     let _ = handle.update(cx, move |_, window, cx| {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (fileshare, link, name) = (fileshare.clone(), link.clone(), project_name.clone());
             alert
-                .title(format!("Join \u{201c}{project_name}\u{201d}?"))
+                .title(widgets::i18n::tf(
+                    "Join \u{201c}{}\u{201d}?",
+                    &[&project_name.as_str()],
+                ))
                 .description(description.clone())
                 .confirm()
-                .ok_text("Join")
+                .ok_text(widgets::i18n::t("Join"))
                 .on_ok(move |_, _, cx| {
                     join_now(cx, fileshare.clone(), link.clone(), name.clone());
                     true
@@ -890,13 +903,19 @@ fn join_now(cx: &mut App, fileshare: Fileshare, link: Link, name: String) {
                 Ok(project) => {
                     Projects::set_shared(cx, &project.id, Some(shared));
                     crate::projects::shared::sync_all(cx);
-                    notify(cx, Notification::info(format!("You joined \"{name}\".")));
+                    notify(
+                        cx,
+                        Notification::info(widgets::i18n::tf("You joined \"{}\".", &[&name.as_str()])),
+                    );
                 }
                 Err(error) => notify(cx, Notification::error(error)),
             },
             Err(error) => notify(
                 cx,
-                Notification::error(format!("Couldn't join the project. {}", friendly(&error))),
+                Notification::error(widgets::i18n::tf(
+                    "Couldn't join the project. {}",
+                    &[&friendly(&error).as_str()],
+                )),
             ),
         });
     })
@@ -946,9 +965,10 @@ fn redeem(fileshare: &Fileshare, link: &Link, name: &str) -> anyhow::Result<Shar
 /// Why a call to a file server failed, said plainly.
 pub fn friendly(error: &anyhow::Error) -> String {
     if fileshare::client::is_unreachable(error) {
-        return "The device with the project can't be reached. Is it on, and is its file \
-                sharing running?"
-            .into();
+        return widgets::i18n::t(
+            "The device with the project can't be reached. Is it on, and is its file \
+             sharing running?",
+        );
     }
     match error
         .chain()
@@ -962,10 +982,10 @@ pub fn friendly(error: &anyhow::Error) -> String {
 /// Why a sync round of a project on a device of one's own failed, said plainly.
 pub fn sync_problem(error: &anyhow::Error) -> String {
     if fileshare::client::is_unreachable(error) {
-        return "Can't reach the device with this project. Pistachio keeps trying.".into();
+        return widgets::i18n::t("Can't reach the device with this project. Pistachio keeps trying.");
     }
     if code(error) == Some(ErrorCode::Forbidden) {
-        return "You are no longer in this project, or it was deleted.".into();
+        return widgets::i18n::t("You are no longer in this project, or it was deleted.");
     }
     friendly(error)
 }

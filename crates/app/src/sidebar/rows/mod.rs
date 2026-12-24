@@ -72,7 +72,7 @@ pub(in crate::sidebar) fn action_row(
     h_flex()
         .id(id)
         .role(Role::Button)
-        .aria_label(label)
+        .aria_label(widgets::i18n::t(&(label)))
         .aria_selected(selected)
         .w_full()
         .h(px(30.))
@@ -87,5 +87,5 @@ pub(in crate::sidebar) fn action_row(
         .hover(|style| style.bg(hover_bg))
         .on_click(cx.listener(move |_, _, _, cx| cx.emit(event.clone())))
         .child(icon.small().text_color(theme.muted_foreground))
-        .child(label)
+        .child(widgets::i18n::t(&(label)))
 }

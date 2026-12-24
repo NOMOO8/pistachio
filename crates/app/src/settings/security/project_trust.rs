@@ -29,11 +29,15 @@ pub(super) fn trusted(cx: &mut App) -> AnyElement {
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(if trusted { "Trusted" } else { "Not trusted" }),
+                        .child(if trusted {
+                    widgets::i18n::t("Trusted")
+                } else {
+                    widgets::i18n::t("Not trusted")
+                }),
                 )
                 .child(
                     Button::new(SharedString::from(format!("trust-forget-{index}")))
-                        .label("Remove")
+                        .label(widgets::i18n::t("Remove"))
                         .accessibility_label(format!("Remove the decision for {folder}"))
                         .xsmall()
                         .ghost()
@@ -53,13 +57,15 @@ pub(super) fn trusted(cx: &mut App) -> AnyElement {
             div()
                 .text_sm()
                 .font_weight(FontWeight::MEDIUM)
-                .child("Decisions"),
+                .child(widgets::i18n::t("Decisions")),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("Saved in pi's trust.json; a decision covers the folder's subfolders."),
+                .child(widgets::i18n::t(
+                "Saved in pi's trust.json; a decision covers the folder's subfolders.",
+            )),
         )
         .when(list.is_empty(), |this| {
             this.child(
@@ -67,7 +73,7 @@ pub(super) fn trusted(cx: &mut App) -> AnyElement {
                     .text_xs()
                     .italic()
                     .text_color(theme.muted_foreground)
-                    .child("None yet."),
+                    .child(widgets::i18n::t("None yet.")),
             )
         })
         .children(list)

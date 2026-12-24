@@ -78,7 +78,12 @@ pub(super) fn file_styles(
 }
 
 pub(super) fn plural(count: usize, noun: &str) -> String {
-    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+    let noun = widgets::i18n::t(&(noun));
+    if count == 1 {
+        widgets::i18n::tf("1 {}", &[&noun])
+    } else {
+        widgets::i18n::tf("{} {}s", &[&count.to_string(), &noun])
+    }
 }
 
 /// Tool or shell output in a scrolling box, with syntax colors for a file that was read

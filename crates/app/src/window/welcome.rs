@@ -26,7 +26,7 @@ impl MainWindow {
         let weak = cx.weak_entity();
         let button = Button::new("welcome-new")
             .quiet_outline(AppIcon::SquarePen, cx)
-            .label(label);
+            .label(widgets::i18n::t(&(label)));
         let button = match mode {
             Mode::Chat => button
                 .child(
@@ -61,14 +61,14 @@ impl MainWindow {
                     .size_12()
                     .text_color(accent),
             )
-            .child(div().text_xl().text_color(foreground).child(headline))
+            .child(div().text_xl().text_color(foreground).child(widgets::i18n::t(&(headline))))
             .child(
                 div()
                     .max_w(px(420.))
                     .text_sm()
                     .text_center()
                     .text_color(muted)
-                    .child(detail),
+                    .child(widgets::i18n::t(&(detail))),
             )
             .child(
                 div()
@@ -118,14 +118,14 @@ impl MainWindow {
                 .w(px(240.))
                 .items_center()
                 .gap_3()
-                .child(div().text_xl().text_color(foreground).child(headline))
+                .child(div().text_xl().text_color(foreground).child(widgets::i18n::t(&(headline))))
                 .child(
                     div()
                         .min_h(px(40.))
                         .text_sm()
                         .text_center()
                         .text_color(muted)
-                        .child(detail),
+                        .child(widgets::i18n::t(&(detail))),
                 )
                 .child(div().pt_2().child(button))
         };
@@ -134,7 +134,7 @@ impl MainWindow {
             let project = project.clone();
             Button::new("welcome-project-session")
                 .quiet_outline(AppIcon::SquarePen, cx)
-                .label("New session")
+                .label(widgets::i18n::t("New session"))
                 .child(
                     component::Icon::new(IconName::ChevronDown)
                         .small()
@@ -147,7 +147,7 @@ impl MainWindow {
         };
         let chat = Button::new("welcome-project-chat")
             .quiet_outline(AppIcon::SquarePen, cx)
-            .label("New chat")
+            .label(widgets::i18n::t("New chat"))
             .child(
                 div()
                     .text_sm()
@@ -210,7 +210,7 @@ fn welcome_menu(
         .collect();
     menu = menu.min_w(px(300.)).max_w(px(460.));
     if !recent.is_empty() {
-        menu = menu.label("Recent folders");
+        menu = menu.label(widgets::i18n::t("Recent folders"));
         for folder in recent {
             // Name, then its folder in muted text, cut with an ellipsis: long paths must not
             // stretch the menu.
@@ -261,7 +261,7 @@ fn welcome_menu(
     }
     let view = window_view.clone();
     menu = menu.item(
-        component::menu::PopupMenuItem::new("Choose a folder…")
+        component::menu::PopupMenuItem::new(widgets::i18n::t("Choose a folder…"))
             .icon(IconName::FolderOpen)
             .on_click({
                 let project = project.clone();
@@ -285,7 +285,7 @@ fn welcome_menu(
             .map(|host| (host.id.clone(), host.label.clone(), hosts.status(&host.id)))
             .collect()
     };
-    menu = menu.separator().label("On an SSH host");
+    menu = menu.separator().label(widgets::i18n::t("On an SSH host"));
     for (id, label, status) in hosts {
         let view = window_view.clone();
         menu = menu.item(
@@ -303,7 +303,7 @@ fn welcome_menu(
     }
     let view = window_view;
     menu.item(
-        component::menu::PopupMenuItem::new("Add SSH connection…")
+        component::menu::PopupMenuItem::new(widgets::i18n::t("Add SSH connection…"))
             .icon(IconName::Plus)
             .on_click(move |_, window, cx| {
                 let _ = view.update(cx, |this, cx| this.open_add_host(window, cx));

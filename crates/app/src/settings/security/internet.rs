@@ -62,17 +62,17 @@ pub(super) fn network_choice(cx: &mut App) -> AnyElement {
         .on_click(move |_, _, cx| change(cx, |settings| settings.network = value))
     };
     let description = match network {
-        Network::Off => {
+        Network::Off => widgets::i18n::t(
             "Commands reach a website only once you allow it: the first time one is used, you're \
              asked in the conversation. Tools that don't use a proxy get none (most do: curl, git, \
-             npm, pip, cargo)."
-        }
-        Network::On => "Commands can reach every website.",
-        Network::Custom => {
+             npm, pip, cargo).",
+        ),
+        Network::On => widgets::i18n::t("Commands can reach every website."),
+        Network::Custom => widgets::i18n::t(
             "Commands reach the websites below without asking; for others you're asked in the \
              conversation. Tools that don't use a proxy get none (most do: curl, git, npm, pip, \
-             cargo)."
-        }
+             cargo).",
+        ),
     };
     v_flex()
         .w_full()
@@ -87,7 +87,7 @@ pub(super) fn network_choice(cx: &mut App) -> AnyElement {
                         .flex_1()
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
-                        .child("Allowed websites"),
+                        .child(widgets::i18n::t("Allowed websites")),
                 )
                 .child(
                     h_flex()
@@ -110,9 +110,11 @@ pub(super) fn network_choice(cx: &mut App) -> AnyElement {
         )
         .when(network != Network::On && !blockable, |this| {
             this.child(div().text_xs().text_color(warning).child(if cfg!(windows) {
-                "Windows can't limit the network for the sandbox: commands can reach any site."
+                widgets::i18n::t(
+                    "Windows can't limit the network for the sandbox: commands can reach any site.",
+                )
             } else {
-                "This system can't limit the network (Landlock needs Linux 6.7)."
+                widgets::i18n::t("This system can't limit the network (Landlock needs Linux 6.7).")
             }))
         })
         .into_any_element()
@@ -167,7 +169,7 @@ pub(super) fn sites(input: &Entity<InputState>, window: &mut Window, cx: &mut Ap
                             .border_color(border)
                             .text_xs()
                             .text_color(muted)
-                            .child("and subdomains"),
+                            .child(widgets::i18n::t("and subdomains")),
                     )
                 })
                 .child(div().flex_1())
@@ -197,9 +199,12 @@ pub(super) fn sites(input: &Entity<InputState>, window: &mut Window, cx: &mut Ap
         Some(Err(why)) => Some((IconName::CircleX, error, why.clone())),
         Some(Ok(parsed)) => {
             let allows = if parsed.site.subdomains {
-                format!("Allows {} and its subdomains", parsed.site.host)
+                widgets::i18n::tf(
+                    "Allows {} and its subdomains",
+                    &[&parsed.site.host.as_str()],
+                )
             } else {
-                format!("Allows {}", parsed.site.host)
+                widgets::i18n::tf("Allows {}", &[&parsed.site.host.as_str()])
             };
             let found = check
                 .as_ref()

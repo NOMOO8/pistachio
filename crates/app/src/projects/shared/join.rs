@@ -10,11 +10,12 @@ pub(super) fn friendly(error: &anyhow::Error) -> String {
         .chain()
         .find_map(|cause| cause.downcast_ref::<google::ApiError>());
     match api {
-        Some(api) if api.status == 404 => {
-            "Google Drive can't find this project. Ask its owner to invite this Google account."
-                .into()
+        Some(api) if api.status == 404 => widgets::i18n::t(
+            "Google Drive can't find this project. Ask its owner to invite this Google account.",
+        ),
+        Some(api) if api.status == 403 => {
+            widgets::i18n::tf("Google Drive didn't allow it: {}", &[&api.message.as_str()])
         }
-        Some(api) if api.status == 403 => format!("Google Drive didn't allow it: {}", api.message),
         _ => format!("{error:#}"),
     }
 }
@@ -29,7 +30,9 @@ pub fn join(cx: &mut App, folder_id: &str) {
     if !google.available() {
         notify(
             cx,
-            Notification::error("This version of Pistachio can't join shared projects."),
+            Notification::error(widgets::i18n::t(
+                "This version of Pistachio can't join shared projects.",
+            )),
         );
         return;
     }
@@ -37,7 +40,9 @@ pub fn join(cx: &mut App, folder_id: &str) {
         cx.default_global::<SharedProjects>().pending_join = Some(folder_id.to_owned());
         notify(
             cx,
-            Notification::info("Sign in with Google in your browser to join the project."),
+            Notification::info(widgets::i18n::t(
+                "Sign in with Google in your browser to join the project.",
+            )),
         );
         Google::sign_in(cx);
         return;
@@ -50,10 +55,10 @@ pub fn join(cx: &mut App, folder_id: &str) {
     {
         notify(
             cx,
-            Notification::info(format!(
+            Notification::info(widgets::i18n::tf(
                 "{} is already in \"{}\". To join with another Google account, log out (by \
                  your name at the bottom of the sidebar) and open the invitation again.",
-                me.email, project.name
+                &[&me.email.as_str(), &project.name.as_str()],
             )),
         );
         return;
@@ -73,7 +78,10 @@ pub fn join(cx: &mut App, folder_id: &str) {
                 Google::check_signed_out(&error, cx);
                 notify(
                     cx,
-                    Notification::error(format!("Couldn't join the project. {}", friendly(&error))),
+                    Notification::error(widgets::i18n::tf(
+                        "Couldn't join the project. {}",
+                        &[&friendly(&error).as_str()],
+                    )),
                 );
             }
         });
@@ -111,19 +119,19 @@ fn ask_to_join(
     else {
         return;
     };
-    let description = format!(
-        "{} shared it with you. Its files download to this computer, and what you add to it is \
-         shared with its members.",
-        owner.as_deref().unwrap_or("Someone")
+    let description = widgets::i18n::tf(
+        "{} shared it with you. Its files download to this computer, and what you add to it \
+         is shared with its members.",
+        &[&owner.as_deref().unwrap_or("Someone")],
     );
     let _ = handle.update(cx, move |_, window, cx| {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (drive, folder_id, me) = (drive.clone(), folder_id.clone(), me.clone());
             alert
-                .title(format!("Join \u{201c}{name}\u{201d}?"))
+                .title(widgets::i18n::tf("Join \u{201c}{}\u{201d}?", &[&name.as_str()]))
                 .description(description.clone())
                 .confirm()
-                .ok_text("Join")
+                .ok_text(widgets::i18n::t("Join"))
                 .on_ok(move |_, _, cx| {
                     join_now(cx, drive.clone(), folder_id.clone(), me.clone());
                     true
@@ -143,7 +151,13 @@ fn join_now(cx: &mut App, drive: Drive, folder_id: String, me: Account) {
                 Ok(project) => {
                     Projects::set_shared(cx, &project.id, Some(shared));
                     sync_all(cx);
-                    notify(cx, Notification::info(format!("You joined \"{name}\".")));
+                    notify(
+                        cx,
+                        Notification::info(widgets::i18n::tf(
+                            "You joined \"{}\".",
+                            &[&name.as_str()],
+                        )),
+                    );
                 }
                 Err(error) => notify(cx, Notification::error(error)),
             },
@@ -151,7 +165,10 @@ fn join_now(cx: &mut App, drive: Drive, folder_id: String, me: Account) {
                 Google::check_signed_out(&error, cx);
                 notify(
                     cx,
-                    Notification::error(format!("Couldn't join the project. {}", friendly(&error))),
+                    Notification::error(widgets::i18n::tf(
+                        "Couldn't join the project. {}",
+                        &[&friendly(&error).as_str()],
+                    )),
                 );
             }
         });

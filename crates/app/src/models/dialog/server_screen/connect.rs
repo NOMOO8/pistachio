@@ -206,7 +206,11 @@ impl ModelsDialog {
                 } = connection
                 else {
                     this.set_error(Some(
-                        format!("The new model does not answer at {url} yet.").into(),
+                        widgets::i18n::tf(
+                            "The new model does not answer at {} yet.",
+                            &[&url.as_str()],
+                        )
+                        .into(),
                     ));
                     cx.notify();
                     return;

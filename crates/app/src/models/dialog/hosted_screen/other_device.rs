@@ -280,7 +280,7 @@ impl ModelsDialog {
             }
             _ => {
                 self.address_error =
-                    Some("Enter the port the server listens on, like 8000.".into());
+                    Some(widgets::i18n::t("Enter the port the server listens on, like 8000.").into());
                 cx.notify();
             }
         }
@@ -385,9 +385,9 @@ impl ModelsDialog {
         let palette = widgets::theme::palette(cx);
         let muted = cx.theme().muted_foreground;
         let (color, state): (Hsla, SharedString) = match &screen.reach {
-            None => (muted, "Checking the device…".into()),
-            Some(Ok(())) => (palette.success, "Device online".into()),
-            Some(Err(_)) => (palette.error, "Device offline".into()),
+            None => (muted, widgets::i18n::t("Checking the device…").into()),
+            Some(Ok(())) => (palette.success, widgets::i18n::t("Device online").into()),
+            Some(Err(_)) => (palette.error, widgets::i18n::t("Device offline").into()),
         };
         let status = h_flex()
             .flex_none()
@@ -398,7 +398,7 @@ impl ModelsDialog {
             .child(state)
             .into_any_element();
         let title = if screen.deploying {
-            format!("Deploy new model on {}", screen.device.label)
+            widgets::i18n::tf("Deploy new model on {}", &[&screen.device.label.as_str()])
         } else {
             screen.device.label.clone()
         };
@@ -430,7 +430,7 @@ impl ModelsDialog {
                             Button::new("deploy-on-device")
                                 .form_other(cx)
                                 .icon(Icon::from(AppIcon::Download).text_color(accent))
-                                .label("Deploy new model")
+                                .label(widgets::i18n::t("Deploy new model"))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.open_device(device.clone(), true, window, cx);
                                 })),
@@ -475,18 +475,24 @@ impl ModelsDialog {
                 let (name, end): (SharedString, _) = match *found {
                     Found::Running { kind, models } => (
                         kind.label().map_or_else(
-                            || format!("Server on port {}", server.port).into(),
+                            || {
+                                widgets::i18n::tf(
+                                    "Server on port {}",
+                                    &[&server.port.to_string().as_str()],
+                                )
+                                .into()
+                            },
                             Into::into,
                         ),
                         available(models, cx),
                     ),
                     Found::Checking => (
                         server.label.into(),
-                        label("Looking…", cx).flex_none().into_any_element(),
+                        label(widgets::i18n::t("Looking…"), cx).flex_none().into_any_element(),
                     ),
                     Found::Missing => (
                         server.label.into(),
-                        label("Not running", cx).flex_none().into_any_element(),
+                        label(widgets::i18n::t("Not running"), cx).flex_none().into_any_element(),
                     ),
                 };
                 let selector = format!("{prefix}:{}", server.label);
@@ -512,8 +518,8 @@ impl ModelsDialog {
             })
             .collect();
         let title = match device {
-            Device::This => "On this device".to_owned(),
-            Device::Other => format!("On {}", scan.host),
+            Device::This => widgets::i18n::t("On this device"),
+            Device::Other => widgets::i18n::tf("On {}", &[&scan.host.as_str()]),
         };
         v_flex()
             .gap_1p5()
@@ -522,10 +528,10 @@ impl ModelsDialog {
             .children(scan.hint.clone().map(|hint| label(hint, cx)))
             .when(device == Device::Other && scan.nothing(), |this| {
                 this.child(label(
-                    format!(
+                    widgets::i18n::tf(
                         "Nothing answers on the usual ports. If the server listens on another \
                          one, enter it too, like {}:8888.",
-                        scan.host
+                        &[&scan.host.as_str()],
                     ),
                     cx,
                 ))
@@ -541,7 +547,7 @@ pub(super) fn connect_button(
     div()
         .flex_none()
         .debug_selector(|| id.into())
-        .child(Button::new(id).label("Connect").on_click(on_click))
+        .child(Button::new(id).label(widgets::i18n::t("Connect")).on_click(on_click))
 }
 
 /// The line between one's devices and an address: "or by address", between two rules.
@@ -553,6 +559,6 @@ fn or_by_address(cx: &App) -> Div {
         .text_xs()
         .text_color(theme.muted_foreground)
         .child(rule())
-        .child("or by address")
+        .child(widgets::i18n::t("or by address"))
         .child(rule())
 }

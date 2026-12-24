@@ -134,9 +134,9 @@ impl ListDelegate for FilePicker {
         let item = ListItem::new(ix).py_1().selected(selected);
         if ix.section == 1 {
             let label = if self.truncated {
-                "Browse other files… (folder too large to list fully)"
+                widgets::i18n::t("Browse other files… (folder too large to list fully)")
             } else {
-                "Browse other files…"
+                widgets::i18n::t("Browse other files…")
             };
             return Some(
                 item.child(
@@ -188,9 +188,9 @@ impl ListDelegate for FilePicker {
         cx: &mut Context<ListState<Self>>,
     ) -> impl IntoElement {
         let text = if self.loading {
-            "Indexing files…"
+            widgets::i18n::t("Indexing files…")
         } else {
-            "No matching files"
+            widgets::i18n::t("No matching files")
         };
         h_flex()
             .size_full()

@@ -254,7 +254,9 @@ impl Google {
             log::warn!("Google signed the account out: {error:#}");
             let this = cx.default_global::<Self>();
             this.session = None;
-            this.error = Some("Google signed you out. Sign in again to keep sharing.".into());
+            this.error = Some(widgets::i18n::t(
+                "Google signed you out. Sign in again to keep sharing.",
+            ));
             if let Some(file) = &this.file {
                 let _ = file.remove();
             }

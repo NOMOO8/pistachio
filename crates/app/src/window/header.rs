@@ -12,20 +12,19 @@ impl MainWindow {
     ) -> impl IntoElement + use<> {
         let session = self.chat.read(cx).session().read(cx);
         let title = if self.settings.is_some() {
-            "Settings".to_owned()
+            widgets::i18n::t("Settings")
         } else if self.new_project.is_some() {
-            "New project".to_owned()
+            widgets::i18n::t("New project")
         } else if self.skills_open {
-            "Skills".to_owned()
+            widgets::i18n::t("Skills")
         } else if self.welcome {
             String::new()
         } else {
             session.display_title().unwrap_or_else(|| {
-                match session.mode() {
+                widgets::i18n::t(&(match session.mode() {
                     Mode::Chat => "New chat",
                     Mode::Code => "New session",
-                }
-                .to_owned()
+                }))
             })
         };
         let home = cx.global::<AppConfig>().home.clone();
@@ -83,8 +82,8 @@ impl MainWindow {
                             .quiet(cx)
                             .compact()
                             .child(widgets::top_bar_icon(IconName::PanelLeftOpen))
-                            .accessibility_label("Show sidebar (⌘B)")
-                            .tooltip("Show sidebar (⌘B)")
+                            .accessibility_label(widgets::i18n::t("Show sidebar (⌘B)"))
+                            .tooltip(widgets::i18n::t("Show sidebar (⌘B)"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_sidebar(&ToggleSidebar, window, cx);
                             })),
@@ -96,8 +95,8 @@ impl MainWindow {
                             .child(widgets::top_bar_icon(component::Icon::from(
                                 AppIcon::SquarePen,
                             )))
-                            .accessibility_label("New chat (⌘N)")
-                            .tooltip("New chat (⌘N)")
+                            .accessibility_label(widgets::i18n::t("New chat (⌘N)"))
+                            .tooltip(widgets::i18n::t("New chat (⌘N)"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.new_chat(&NewChat, window, cx);
                             })),
@@ -141,7 +140,7 @@ impl MainWindow {
                             .quiet(cx)
                             .small()
                             .icon(IconName::ArrowLeft)
-                            .label("Back")
+                            .label(widgets::i18n::t("Back"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_settings(window, cx);
                             })),
@@ -153,7 +152,7 @@ impl MainWindow {
                             .quiet(cx)
                             .small()
                             .icon(IconName::ArrowLeft)
-                            .label("Back")
+                            .label(widgets::i18n::t("Back"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.close_new_project(cx);
                                 focus_chat(&this.chat, window, cx);
@@ -167,7 +166,7 @@ impl MainWindow {
                             .quiet(cx)
                             .small()
                             .icon(IconName::ArrowLeft)
-                            .label("Back to the session")
+                            .label(widgets::i18n::t("Back to the session"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_skills(window, cx);
                             })),
@@ -182,7 +181,8 @@ impl MainWindow {
                         .gap_0p5()
                         .when(!code, |this| this.hidden())
                         .when(watching > 0, |this| {
-                            let label = format!("{watching} watching");
+                            let label =
+                                widgets::i18n::tf("{} watching", &[&watching.to_string()]);
                             this.child(
                                 Button::new("show-watchers")
                                     .quiet(cx)
@@ -191,8 +191,13 @@ impl MainWindow {
                                     .icon(component::Icon::from(AppIcon::Radar))
                                     .label(label.clone())
                                     .selected(self.right_open && tab == RightTab::Watchers)
-                                    .accessibility_label(format!("Watchers: {label}"))
-                                    .tooltip("Watchers: commands the agent watches")
+                                    .accessibility_label(widgets::i18n::tf(
+                                        "Watchers: {}",
+                                        &[&label],
+                                    ))
+                                    .tooltip(widgets::i18n::t(
+                                        "Watchers: commands the agent watches",
+                                    ))
                                     .on_click(cx.listener(|this, _, _, cx| this.show_watchers(cx))),
                             )
                         })
@@ -202,8 +207,8 @@ impl MainWindow {
                                 .compact()
                                 .child(widgets::top_bar_icon(IconName::SquareTerminal))
                                 .selected(self.terminal_open)
-                                .accessibility_label("Terminal (ctrl+`)")
-                                .tooltip("Terminal (ctrl+`)")
+                                .accessibility_label(widgets::i18n::t("Terminal (ctrl+`)"))
+                                .tooltip(widgets::i18n::t("Terminal (ctrl+`)"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.toggle_terminal(&ToggleTerminal, window, cx);
                                 })),
@@ -217,8 +222,8 @@ impl MainWindow {
                                     AppIcon::GitCompare,
                                 )))
                                 .selected(self.right_open && tab == RightTab::Diff)
-                                .accessibility_label("Changes (⌘⇧D)")
-                                .tooltip("Changes (⌘⇧D)")
+                                .accessibility_label(widgets::i18n::t("Changes (⌘⇧D)"))
+                                .tooltip(widgets::i18n::t("Changes (⌘⇧D)"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.show_diff(&ShowDiff, window, cx);
                                 })),
@@ -229,8 +234,8 @@ impl MainWindow {
                                 .compact()
                                 .child(widgets::top_bar_icon(component::Icon::from(AppIcon::Files)))
                                 .selected(self.right_open && tab == RightTab::Files)
-                                .accessibility_label("Files (⌘⇧E)")
-                                .tooltip("Files (⌘⇧E)")
+                                .accessibility_label(widgets::i18n::t("Files (⌘⇧E)"))
+                                .tooltip(widgets::i18n::t("Files (⌘⇧E)"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.show_files(&ShowFiles, window, cx);
                                 })),
@@ -244,8 +249,8 @@ impl MainWindow {
                                 } else {
                                     IconName::PanelRightOpen
                                 }))
-                                .accessibility_label("Toggle side panel (⌘⌥B)")
-                                .tooltip("Toggle side panel (⌘⌥B)")
+                                .accessibility_label(widgets::i18n::t("Toggle side panel (⌘⌥B)"))
+                                .tooltip(widgets::i18n::t("Toggle side panel (⌘⌥B)"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.toggle_right_panel(&ToggleRightPanel, window, cx);
                                 })),
@@ -264,11 +269,11 @@ fn share_header_button(
 ) -> AnyElement {
     let accent = widgets::theme::palette(cx).accent;
     if !share.shared {
-        let tip = format!("Share with {}", share.project_name);
+        let tip = widgets::i18n::tf("Share with {}", &[&share.project_name]);
         return Button::new("share-conversation")
             .quiet_outline(AppIcon::Share, cx)
             .small()
-            .label("Share")
+            .label(widgets::i18n::t("Share"))
             .accessibility_label(tip.clone())
             .tooltip(tip)
             .on_click(move |_, _, cx| {
@@ -280,23 +285,24 @@ fn share_header_button(
         .tinted(accent, cx)
         .small()
         .icon(component::Icon::from(AppIcon::Users))
-        .label("Shared");
+        .label(widgets::i18n::t("Shared"));
     if share.everything {
         return shared
-            .tooltip(format!(
+            .tooltip(widgets::i18n::tf(
                 "Every conversation in {} is shared; change it in the project's settings",
-                share.project_name
+                &[&share.project_name],
             ))
             .into_any_element();
     }
     shared
-        .tooltip(format!("Shared with {}", share.project_name))
+        .tooltip(widgets::i18n::tf("Shared with {}", &[&share.project_name]))
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
             let (project, file) = (share.project.clone(), file.clone());
             menu.item(
-                component::menu::PopupMenuItem::new("Stop sharing").on_click(move |_, _, cx| {
-                    crate::projects::shared::share_session(cx, &project, &file, false);
-                }),
+                component::menu::PopupMenuItem::new(widgets::i18n::t("Stop sharing"))
+                    .on_click(move |_, _, cx| {
+                        crate::projects::shared::share_session(cx, &project, &file, false);
+                    }),
             )
         })
         .into_any_element()

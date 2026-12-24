@@ -49,7 +49,7 @@ pub fn connect(place: &PiPlace, base_urls: &[String], key: Option<&str>) -> Conn
             connection => return connection,
         }
     }
-    Connection::Offline(offline.unwrap_or_else(|| "Enter the server's address.".to_owned()))
+    Connection::Offline(offline.unwrap_or_else(|| widgets::i18n::t("Enter the server's address.")))
 }
 
 fn connect_to(place: &PiPlace, base_url: &str, key: Option<&str>) -> Connection {
@@ -189,7 +189,9 @@ pub fn try_model(
                 .find(|(known, _)| *known == api)
                 .map_or(api, |(_, name)| name)
         )),
-        401 | 403 => Err("The server did not accept the API key.".to_owned()),
+        401 | 403 => Err(widgets::i18n::t(
+            "The server did not accept the API key.",
+        )),
         _ => Err(refusal(&reply)),
     }
 }

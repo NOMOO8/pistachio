@@ -90,3 +90,15 @@ gpui-kit's `gpui-component` (Apache-2.0). Changed in `src/setting/` only (search
 To update: copy the release gpui-kit pins from `~/.cargo/registry/src/*/gpui-component-*` over
 `vendor/gpui-component` (without `Cargo.lock`, `Cargo.toml.orig` and `.cargo_vcs_info.json`) and
 re-apply the changes.
+
+## gpui-pre-windows 0.3.14
+
+Zed's `gpui_windows` (Apache-2.0), the Windows backend `gpui-pre-platform` uses on Windows.
+Changed in `src/events.rs` only (search for `Pistachio:`):
+
+- **`handle_nc_mouse_down_msg` also honors `default_prevented`.** Upstream checks only
+  `!func(input).propagate`. Buttons inside `WindowDrag` top bars (`gpui-component`'s `Button`)
+  call `window.prevent_default()` without `stop_propagation()`, so Windows still passed the
+  press to `DefWindowProcW` for `HTCAPTION`, starting a title-bar drag that swallowed the
+  button's click (issue #119). Treating `default_prevented` as handled leaves empty-bar
+  dragging and native minimize/maximize/close buttons unchanged.

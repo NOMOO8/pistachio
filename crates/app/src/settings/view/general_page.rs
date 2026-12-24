@@ -5,17 +5,17 @@ use super::*;
 impl SettingsView {
     pub(super) fn general_page(&self, weak: &WeakEntity<Self>) -> SettingPage {
         let weak = weak.clone();
-        SettingPage::new("General")
+        SettingPage::new(widgets::i18n::t("General"))
             .icon(IconName::Settings)
             .topics(["preferences", "options"])
             .default_open(true)
             .group(
                 SettingGroup::new()
-                    .title("Appearance")
+                    .title(widgets::i18n::t("Appearance"))
                     .topics(["look", "design", "style", "display", "screen"])
                     .item(
                         SettingItem::new(
-                            "Theme",
+                            widgets::i18n::t("Theme"),
                             if widgets::marks::enabled() {
                                 demo_theme_field()
                             } else {
@@ -63,11 +63,41 @@ impl SettingsView {
                         ]),
                     )
                     .item(
-                        SettingItem::new("Code colors", code_colors_field(weak.clone()))
-                            .description(
+                        SettingItem::new(
+                            widgets::i18n::t("Language"),
+                            SettingField::dropdown(
+                                options(&widgets::i18n::UiLanguage::ALL.map(|lang| {
+                                    (lang.id(), lang.label())
+                                })),
+                                |cx| cx.global::<AppSettings>().ui_language.id().into(),
+                                |value, cx| {
+                                    let language = widgets::i18n::UiLanguage::ALL
+                                        .into_iter()
+                                        .find(|lang| lang.id() == value.as_ref())
+                                        .unwrap_or_default();
+                                    AppSettings::update(cx, |s| s.ui_language = language);
+                                },
+                            ),
+                        )
+                        .description(widgets::i18n::t(
+                            "Interface language. Follow system uses the operating system's display language.",
+                        ))
+                        .keywords(["language", "chinese", "中文", "简体中文", "语言", "locale"])
+                        .topics([
+                            "language",
+                            "chinese",
+                            "translation",
+                            "locale",
+                            "中文",
+                            "语言",
+                        ]),
+                    )
+                    .item(
+                        SettingItem::new(widgets::i18n::t("Code colors"), code_colors_field(weak.clone()))
+                            .description(widgets::i18n::t(
                                 "Syntax colors for code in chat, skills and models.json. \
-                             Each has a light and a dark variant.",
-                            )
+                                 Each has a light and a dark variant.",
+                            ))
                             .topics([
                                 "syntax highlighting",
                                 "palette",
@@ -92,10 +122,10 @@ impl SettingsView {
                         }
                     }))
                     .item(
-                        SettingItem::new("Working indicator", indicator_field(weak.clone()))
-                            .description(
+                        SettingItem::new(widgets::i18n::t("Working indicator"), indicator_field(weak.clone()))
+                            .description(widgets::i18n::t(
                                 "How a working agent is shown in the chat and the sidebar.",
-                            )
+                            ))
                             .topics([
                                 "spinner",
                                 "loading",
@@ -116,7 +146,7 @@ impl SettingsView {
                     }))
                     .item(
                         SettingItem::new(
-                            "Text size",
+                            widgets::i18n::t("Text size"),
                             SettingField::dropdown(
                                 options(&TextSize::ALL.map(|size| (size.id(), size.label()))),
                                 |cx| cx.global::<AppSettings>().text_size.id().into(),
@@ -129,7 +159,7 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description("Scales the whole interface.")
+                        .description(widgets::i18n::t("Scales the whole interface."))
                         .topics([
                             "font size",
                             "zoom",
@@ -153,9 +183,9 @@ impl SettingsView {
                     ),
             )
             .group(
-                SettingGroup::new().title("Start").item(
+                SettingGroup::new().title(widgets::i18n::t("Start")).item(
                     SettingItem::new(
-                        "Reopen the last session",
+                        widgets::i18n::t("Reopen the last session"),
                         hover_switch(
                             "settings-switch-1",
                             "Reopen the last session",
@@ -163,7 +193,9 @@ impl SettingsView {
                             |on, cx| AppSettings::update(cx, |s| s.reopen_last_session = on),
                         ),
                     )
-                    .description("Instead of the welcome screen, also for sessions on SSH hosts.")
+                    .description(widgets::i18n::t(
+                        "Instead of the welcome screen, also for sessions on SSH hosts.",
+                    ))
                     .topics([
                         "startup",
                         "launch",
@@ -183,9 +215,9 @@ impl SettingsView {
                 ),
             )
             .group(
-                SettingGroup::new().title("Chat mode").item(
+                SettingGroup::new().title(widgets::i18n::t("Chat mode")).item(
                     SettingItem::new(
-                        "Compute with Python",
+                        widgets::i18n::t("Compute with Python"),
                         hover_switch(
                             "settings-switch-python",
                             "Compute with Python",
@@ -201,12 +233,12 @@ impl SettingsView {
                             },
                         ),
                     )
-                    .description(
+                    .description(widgets::i18n::t(
                         "The model works numbers out in Python instead of estimating them, and \
-                             uses it for other small jobs like counting or reformatting text. The \
-                             code runs in Monty, a sealed interpreter: no files, network or \
-                             programs. Applies from the next message, also in open chats.",
-                    )
+                         uses it for other small jobs like counting or reformatting text. The \
+                         code runs in Monty, a sealed interpreter: no files, network or \
+                         programs. Applies from the next message, also in open chats.",
+                    ))
                     .topics([
                         "calculator",
                         "arithmetic",
@@ -229,10 +261,10 @@ impl SettingsView {
             )
             .group(
                 SettingGroup::new()
-                    .title("Background chats")
+                    .title(widgets::i18n::t("Background chats"))
                     .item(
                         SettingItem::new(
-                            "Notifications",
+                            widgets::i18n::t("Notifications"),
                             hover_switch(
                                 "settings-switch-2",
                                 "Notifications",
@@ -242,9 +274,9 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description(
+                        .description(widgets::i18n::t(
                             "When a chat working in the background finishes or asks something.",
-                        )
+                        ))
                         .topics([
                             "alert",
                             "sound",
@@ -272,9 +304,9 @@ impl SettingsView {
                     .item(
                         SettingItem::new(
                             if cfg!(target_os = "macos") {
-                                "Bounce the Dock icon"
+                                widgets::i18n::t("Bounce the Dock icon")
                             } else {
-                                "Flash the window"
+                                widgets::i18n::t("Flash the window")
                             },
                             hover_switch(
                                 "settings-switch-3",
@@ -287,7 +319,9 @@ impl SettingsView {
                                 |on, cx| AppSettings::update(cx, |s| s.request_attention = on),
                             ),
                         )
-                        .description("When that happens while Pistachio is not in front.")
+                        .description(widgets::i18n::t(
+                            "When that happens while Pistachio is not in front.",
+                        ))
                         .topics([
                             "alert",
                             "attention",
@@ -303,10 +337,10 @@ impl SettingsView {
             )
             .group(
                 SettingGroup::new()
-                    .title("Updates")
+                    .title(widgets::i18n::t("Updates"))
                     .item(
                         SettingItem::new(
-                            "Check for updates when Pistachio opens",
+                            widgets::i18n::t("Check for updates when Pistachio opens"),
                             hover_switch(
                                 "settings-switch-4",
                                 "Check for updates when Pistachio opens",
@@ -314,10 +348,10 @@ impl SettingsView {
                                 |on, cx| AppSettings::update(cx, |s| s.check_for_updates = on),
                             ),
                         )
-                        .description(
+                        .description(widgets::i18n::t(
                             "Asks GitHub for the latest release (no personal data is sent). \
                              You are asked before anything is downloaded.",
-                        )
+                        ))
                         .topics([
                             "upgrade",
                             "new version",
@@ -349,7 +383,7 @@ impl SettingsView {
                             .child(
                                 Button::new("check-updates-now")
                                     .small()
-                                    .label("Check now")
+                                    .label(widgets::i18n::t("Check now"))
                                     .on_click(move |_, _, cx| {
                                         let _ = weak.update(cx, |_, cx| {
                                             cx.emit(SettingsEvent::CheckForUpdates);
@@ -360,10 +394,10 @@ impl SettingsView {
             )
             .group(
                 SettingGroup::new()
-                    .title("Log file")
+                    .title(widgets::i18n::t("Log file"))
                     .item(
                         SettingItem::new(
-                            "Keep a log file",
+                            widgets::i18n::t("Keep a log file"),
                             hover_switch(
                                 "settings-switch-log",
                                 "Keep a log file",
@@ -374,12 +408,12 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description(
+                        .description(widgets::i18n::t(
                             "Notes errors and events, like pi stopping or an SSH connection \
                              dropping, to help find out what went wrong. Never your messages, \
                              files or passwords. It stays on this computer: Pistachio sends it \
                              nowhere. Turning it off deletes it.",
-                        )
+                        ))
                         .topics([
                             "debug",
                             "crash",

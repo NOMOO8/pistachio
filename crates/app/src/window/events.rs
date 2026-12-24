@@ -169,13 +169,16 @@ impl MainWindow {
             .host(cx)
             .is_some_and(|host| crate::hosts::hosts(cx).read(cx).is_turned_off(&host));
         if off {
-            window.push_notification("This session's SSH connection is turned off.", cx);
+            window.push_notification(
+                widgets::i18n::t("This session's SSH connection is turned off."),
+                cx,
+            );
             return;
         }
         let busy = self.chat.read(cx).session().read(cx).is_busy();
         self.reload_models(None, ReloadReason::Asked, window, cx);
         if !busy {
-            window.push_notification("Restarted pi.", cx);
+            window.push_notification(widgets::i18n::t("Restarted pi."), cx);
         }
     }
 }

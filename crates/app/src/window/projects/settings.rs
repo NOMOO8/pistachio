@@ -42,7 +42,7 @@ impl MainWindow {
         };
         let input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Project name")
+                .placeholder(widgets::i18n::t("Project name"))
                 .default_value(current)
         });
         let submit = on_submit(&input, window, cx, {
@@ -64,7 +64,7 @@ impl MainWindow {
         let this = cx.weak_entity();
         open_form_dialog(None, window, cx, move |dialog, window, cx| {
             let Some(project) = cx.global::<Projects>().get(&id).cloned() else {
-                return dialog.title("Project settings");
+                return dialog.title(widgets::i18n::t("Project settings"));
             };
             let shared = project.shared.is_some();
             let theme = cx.theme();
@@ -75,8 +75,14 @@ impl MainWindow {
                 theme.secondary_active,
                 theme.danger,
             );
-            let section =
-                |text: &'static str| div().pt_3().pb_1().text_xs().text_color(muted).child(text);
+            let section = |text: &'static str| {
+                div()
+                    .pt_3()
+                    .pb_1()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(widgets::i18n::t(&(text)))
+            };
             // Conversations are only shared: a local project has no Everything.
             let mut segments = h_flex()
                 .rounded_lg()
@@ -116,7 +122,7 @@ impl MainWindow {
                             Projects::set_sharing(cx, &id, sharing);
                             window.refresh();
                         })
-                        .child(label),
+                        .child(widgets::i18n::t(&(label))),
                 );
             }
             let explained = match (project.sharing, shared) {
@@ -159,7 +165,7 @@ impl MainWindow {
             };
             let submit = submit.clone();
             dialog
-                .title(format!("“{}” settings", project.name))
+                .title(widgets::i18n::tf("“{}” settings", &[&project.name]))
                 .w(px(460.))
                 .child(
                     v_flex()
@@ -171,7 +177,7 @@ impl MainWindow {
                             "What joins it by itself"
                         }))
                         .child(segments)
-                        .child(div().pt_1().text_xs().text_color(muted).child(explained))
+                        .child(div().pt_1().text_xs().text_color(muted).child(widgets::i18n::t(&(explained))))
                         .when(shared, |this| {
                             this.child(
                                 h_flex()
@@ -182,7 +188,7 @@ impl MainWindow {
                                         Button::new("project-settings-invite")
                                             .ghost()
                                             .xsmall()
-                                            .label("Invite people")
+                                            .label(widgets::i18n::t("Invite people"))
                                             .on_click(invite),
                                     ),
                             )
@@ -194,7 +200,7 @@ impl MainWindow {
                                     .ghost()
                                     .small()
                                     .text_color(danger)
-                                    .label("Delete project…")
+                                    .label(widgets::i18n::t("Delete project…"))
                                     .on_click(delete),
                             ),
                         ),
@@ -203,7 +209,7 @@ impl MainWindow {
                     h_flex().w_full().justify_center().child(
                         Button::new("project-settings-done")
                             .primary()
-                            .label("Done")
+                            .label(widgets::i18n::t("Done"))
                             .on_click(move |_, window, cx| submit(window, cx)),
                     ),
                 )

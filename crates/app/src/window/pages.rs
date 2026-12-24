@@ -247,7 +247,7 @@ impl MainWindow {
     /// Says that updates are looked for, until [`Self::update_check_done`].
     pub(super) fn show_update_check(window: &mut Window, cx: &mut App) {
         let checking = Notification::new()
-            .message("Checking for updates…")
+            .message(widgets::i18n::t("Checking for updates…"))
             .id::<UpdateCheck>()
             .autohide(false);
         window.push_notification(checking, cx);
@@ -274,15 +274,19 @@ impl MainWindow {
                 }
             }
             Ok(_) if manual => window.push_notification(
-                Notification::success(format!(
-                    "You have the latest version (Pistachio {current})."
+                Notification::success(widgets::i18n::tf(
+                    "You have the latest version (Pistachio {}).",
+                    &[&current],
                 ))
                 .id::<UpdateCheck>(),
                 cx,
             ),
             Err(error) if manual => window.push_notification(
-                Notification::error(format!("Could not check for updates: {error}"))
-                    .id::<UpdateCheck>(),
+                Notification::error(widgets::i18n::tf(
+                    "Could not check for updates: {}",
+                    &[&error],
+                ))
+                .id::<UpdateCheck>(),
                 cx,
             ),
             Ok(_) => {}

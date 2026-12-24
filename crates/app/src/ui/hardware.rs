@@ -61,7 +61,7 @@ pub fn render_scanning(since: std::time::Instant, found: bool, cx: &App) -> AnyE
                 .gap_2()
                 .text_xs()
                 .child(turning_loader(fill).small())
-                .child(div().flex_1().child(STEPS[step]))
+                .child(div().flex_1().child(widgets::i18n::t(&(STEPS[step]))))
                 .child(
                     div()
                         .text_color(muted)

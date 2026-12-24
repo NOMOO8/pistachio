@@ -33,25 +33,25 @@ fn details(model: &Model) -> Details {
     let (weights, tokenizer) = (&model.weights, &model.tokenizer);
     Details {
         on: None,
-        intro: format!(
+        intro: widgets::i18n::tf(
             "{} by {} names new conversations on this computer. {}.",
-            model.name, model.maker, model.languages
+            &[&model.name, &model.maker, &model.languages],
         ),
         parts: vec![
             Part {
                 link: None,
                 icon: AppIcon::Brain.into(),
                 name: model.name.into(),
-                note: format!("The model · {}", weights.file.name),
+                note: widgets::i18n::tf("The model · {}", &[&weights.file.name]),
                 size: weights.file.size,
             },
             Part {
                 link: None,
                 icon: AppIcon::Library.into(),
-                name: "Tokenizer".into(),
-                note: format!(
+                name: widgets::i18n::t("Tokenizer"),
+                note: widgets::i18n::tf(
                     "Splits text into the pieces the model reads · {}",
-                    tokenizer.file.name
+                    &[&tokenizer.file.name],
                 ),
                 size: tokenizer.file.size,
             },
@@ -59,10 +59,10 @@ fn details(model: &Model) -> Details {
         size: model.size(),
         // The files are used as they are.
         disk_size: model.size(),
-        note: format!(
+        note: widgets::i18n::tf(
             "It comes from Hugging Face ({} and {}) and goes into Pistachio's own folder. \
              Nothing is sent anywhere for a name, and you can remove it at any time. License: {}.",
-            weights.repo, tokenizer.repo, model.license
+            &[&weights.repo, &tokenizer.repo, &model.license],
         ),
     }
 }
@@ -107,7 +107,7 @@ fn model_summary(model: &'static Model, cx: &App) -> Div {
                             .rounded_md()
                             .bg(accent.opacity(0.15))
                             .text_color(accent)
-                            .child("Recommended"),
+                            .child(widgets::i18n::t("Recommended")),
                     )
                 }),
         )
@@ -120,7 +120,10 @@ fn model_summary(model: &'static Model, cx: &App) -> Div {
             div()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child(format!("{} License: {}.", model.note, model.license)),
+                .child(widgets::i18n::tf(
+                    "{} License: {}.",
+                    &[&model.note, &model.license],
+                )),
         )
 }
 
@@ -149,11 +152,11 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                         div()
                             .text_xs()
                             .text_color(palette(cx).accent)
-                            .child("In use")
+                            .child(widgets::i18n::t("In use"))
                             .into_any_element()
                     } else {
                         Button::new(SharedString::from(format!("naming-use-{}", model.id)))
-                            .label("Use")
+                            .label(widgets::i18n::t("Use"))
                             .outline()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -165,7 +168,7 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                     })
                     .child(
                         Button::new(SharedString::from(format!("naming-remove-{}", model.id)))
-                            .label("Remove")
+                            .label(widgets::i18n::t("Remove"))
                             .ghost()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -198,7 +201,7 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                         .when_some(progress, |this, (done, total)| {
                             this.child(transfer(
                                 &format!("naming-{}", model.id),
-                                "Downloading",
+                                widgets::i18n::t("Downloading"),
                                 done,
                                 total,
                                 Some(Rc::new(|_, cx| {
@@ -222,12 +225,15 @@ pub fn notify_download(event: &super::NamingModelsEvent, window: &mut Window, cx
     use gpui_kit::component::notification::Notification;
     let name = |id: &str| catalog::model(id).map_or("The model", |model| model.name);
     let notification = match event {
-        StoreEvent::Installed(id) => Notification::success(format!(
+        StoreEvent::Installed(id) => Notification::success(widgets::i18n::tf(
             "{} is ready to name new conversations on this computer.",
-            name(id)
+            &[&name(id)],
         )),
         StoreEvent::Failed(id, error) => {
-            Notification::error(format!("Downloading {} failed: {error}", name(id)))
+            Notification::error(widgets::i18n::tf(
+                "Downloading {} failed: {}",
+                &[&name(id), &error.as_str()],
+            ))
         }
         StoreEvent::Cancelled => return,
     };

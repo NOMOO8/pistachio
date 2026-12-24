@@ -198,13 +198,13 @@ pub(super) fn indicator_preview(weak: &WeakEntity<SettingsView>, cx: &mut App) -
         .child(widgets::spinner::working_indicator(style, px(13.), accent))
         .child(widgets::spinner::working_label(
             style,
-            "Working…".into(),
+            widgets::i18n::t("Working…").into(),
             accent,
         ))
         .child(
             div()
                 .text_color(theme.muted_foreground)
-                .child("12s · esc to interrupt"),
+                .child(widgets::i18n::t("12s · esc to interrupt")),
         )
         .into_any_element()
 }

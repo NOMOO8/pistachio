@@ -20,7 +20,7 @@ pub(super) fn user_actions(
         .opacity(0.)
         .group_hover("user-message", |style| style.opacity(1.))
         .when(!typed.is_empty(), |this| {
-            this.child(CopyButton::new(("copy-prompt", id), typed).tooltip("Copy"))
+            this.child(CopyButton::new(("copy-prompt", id), typed).tooltip(widgets::i18n::t("Copy")))
         })
         .when(cx.idle, |this| {
             this.child(action_button(
@@ -69,7 +69,9 @@ pub(super) fn turn_actions(id: u64, cx: &RowContext<'_>, app: &App) -> impl Into
             this.opacity(1.)
         })
         .when(!reply.is_empty(), |this| {
-            this.child(CopyButton::new(("copy-reply", id), reply).tooltip("Copy reply"))
+            this.child(
+                CopyButton::new(("copy-reply", id), reply).tooltip(widgets::i18n::t("Copy reply")),
+            )
         })
         .when(cx.idle, |this| {
             this.when_some(retry, |this, (from_end, text)| {
@@ -114,7 +116,7 @@ fn action_button(
         .xsmall()
         .icon(Icon::from(icon))
         .accessibility_label(tooltip)
-        .tooltip(tooltip)
+        .tooltip(widgets::i18n::t(&(tooltip)))
         .on_click(move |_, _, cx| session.update(cx, |session, cx| action(session, cx)))
 }
 

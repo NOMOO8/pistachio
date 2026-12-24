@@ -92,7 +92,7 @@ impl SettingsSearch for Search {
                 .text_sm()
                 .text_center()
                 .text_color(muted)
-                .child("No matching settings")
+                .child(widgets::i18n::t("No matching settings"))
                 .into_any_element();
         }
         let label = |text: SharedString| {
@@ -120,7 +120,7 @@ impl SettingsSearch for Search {
             .child(label(result_count(found.hits.len())))
             .children(matches.iter().map(row))
             .when(!related.is_empty(), |this| {
-                this.child(label("Related".into()))
+                this.child(label(widgets::i18n::t("Related")))
                     .children(related.iter().map(row))
             })
             .pb_2()
@@ -147,7 +147,7 @@ fn highlighted(text: SharedString, words: &[String], cx: &App) -> AnyElement {
 /// Where a result is: "Page", "SSH connections", "General › Start".
 fn place(text: &SettingText) -> SharedString {
     match (&text.page, &text.section) {
-        (None, _) => "Page".into(),
+        (None, _) => widgets::i18n::t("Page").into(),
         (Some(page), None) => page.clone(),
         (Some(page), Some(section)) => format!("{page} › {section}").into(),
     }

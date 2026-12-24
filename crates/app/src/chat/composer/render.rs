@@ -52,15 +52,15 @@ impl Composer {
         // Typed but not handed to pi yet (it is starting, or busy with the last one); a local
         // model can take a while to load, so that is said.
         let waiting: SharedString = if session.starts_local_model() {
-            format!(
+            widgets::i18n::tf(
                 "↳ Starting {} on this computer:",
-                session
+                &[&session
                     .model()
-                    .map_or("the model", pi_rpc::protocol::Model::display_name)
+                    .map_or("the model", &pi_rpc::protocol::Model::display_name)],
             )
             .into()
         } else {
-            "↳ Waiting to send:".into()
+            widgets::i18n::t("↳ Waiting to send:").into()
         };
         let pending_lines = pending
             .into_iter()
@@ -77,7 +77,7 @@ impl Composer {
                             .icon(IconName::Close)
                             .xsmall()
                             .ghost()
-                            .tooltip("Cancel (back to the message box)")
+                            .tooltip(widgets::i18n::t("Cancel (back to the message box)"))
                             .accessibility_label("Cancel waiting message")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.session
@@ -99,7 +99,7 @@ impl Composer {
                 h_flex()
                     .gap_2()
                     .text_xs()
-                    .child(div().text_color(muted).child(format!("↳ {kind}:")))
+                    .child(div().text_color(muted).child(format!("↳ {}:", widgets::i18n::t(&(kind)))))
                     .child(div().truncate().child(waiting_line(&text, 0)))
             });
         let widget_lines = widgets
@@ -120,7 +120,7 @@ impl Composer {
                         div()
                             .text_xs()
                             .text_color(muted)
-                            .child("alt+↑ to edit queued messages"),
+                            .child(widgets::i18n::t("alt+↑ to edit queued messages")),
                     )
                 }),
         )

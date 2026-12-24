@@ -192,7 +192,10 @@ impl HostView {
                     target
                 };
                 match hosts(cx).read(cx).other_with_target(&saved.id, &target) {
-                    Some(other) => Err(format!("“{}” already connects there.", other.label).into()),
+                    Some(other) => Err(
+                        widgets::i18n::tf("“{}” already connects there.", &[&other.label.as_str()])
+                            .into(),
+                    ),
                     None => Ok((label, target)),
                 }
             });
@@ -235,7 +238,7 @@ impl Render for HostView {
         let hosts = hosts(cx);
         let Some(saved) = hosts.read(cx).get(&self.host).cloned() else {
             return div()
-                .child("This connection was removed.")
+                .child(widgets::i18n::t("This connection was removed."))
                 .into_any_element();
         };
         let status = hosts.read(cx).status(&self.host);
@@ -252,20 +255,22 @@ impl Render for HostView {
             HostStatus::Failed(_) | HostStatus::NeedsTrust { .. } | HostStatus::KeyChanged
         );
         let state = match &status {
-            HostStatus::Idle => "Not connected",
-            HostStatus::Connecting => "Connecting…",
-            _ if failed => "Can't connect",
-            _ => "Connected",
+            HostStatus::Idle => widgets::i18n::t("Not connected"),
+            HostStatus::Connecting => widgets::i18n::t("Connecting…"),
+            _ if failed => widgets::i18n::t("Can't connect"),
+            _ => widgets::i18n::t("Connected"),
         };
         let pi = match &status {
-            HostStatus::Connecting | HostStatus::Installing { .. } => "Connecting…".to_owned(),
-            HostStatus::MissingPi { .. } => "Not installed".to_owned(),
+            HostStatus::Connecting | HostStatus::Installing { .. } => {
+                widgets::i18n::t("Connecting…")
+            }
+            HostStatus::MissingPi { .. } => widgets::i18n::t("Not installed"),
             HostStatus::Connected => hosts
                 .read(cx)
                 .probe(&self.host)
                 .and_then(|probe| probe.pi_version.as_deref())
-                .map_or_else(|| "Unknown".to_owned(), version),
-            _ => "Not connected".to_owned(),
+                .map_or_else(|| widgets::i18n::t("Unknown"), version),
+            _ => widgets::i18n::t("Not connected"),
         };
         let fields = HostFields::of(&saved.label, &saved.target, self.config.as_ref());
 
@@ -370,7 +375,7 @@ impl Render for HostView {
                 .text_sm()
                 .border_t_1()
                 .border_color(border)
-                .child(div().text_color(muted).child("pi version"))
+                .child(div().text_color(muted).child(widgets::i18n::t("pi version")))
                 .child(value(pi))
                 .into_any_element(),
         );
@@ -393,7 +398,7 @@ impl Render for HostView {
         let remove = Button::new("host-view-remove")
             .form_danger(cx)
             .icon(Icon::from(AppIcon::Trash))
-            .label("Remove connection…")
+            .label(widgets::i18n::t("Remove connection…"))
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(HostViewEvent::Remove(host.clone()));
             }));
@@ -401,7 +406,7 @@ impl Render for HostView {
         let terminal = Button::new("host-view-terminal")
             .form_other(cx)
             .icon(IconName::SquareTerminal)
-            .label("Open in Terminal")
+            .label(widgets::i18n::t("Open in Terminal"))
             .disabled(!status.is_connected())
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(HostViewEvent::OpenTerminal(host.clone()));

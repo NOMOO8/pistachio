@@ -89,7 +89,7 @@ pub fn button(
         .small()
         .icon(icon)
         .accessibility_label(label)
-        .tooltip(label)
+        .tooltip(widgets::i18n::t(&(label)))
 }
 
 pub fn close(cx: &App) -> Button {

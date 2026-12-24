@@ -103,7 +103,9 @@ pub fn render(session: &PiSession, cx: &App) -> AnyElement {
                 div()
                     .text_sm()
                     .text_color(muted)
-                    .child("Context usage is unavailable until pi reports a model."),
+                    .child(widgets::i18n::t(
+                        "Context usage is unavailable until pi reports a model.",
+                    )),
             )
             .into_any_element();
     };
@@ -156,7 +158,7 @@ pub fn render(session: &PiSession, cx: &App) -> AnyElement {
             h_flex()
                 .justify_between()
                 .items_baseline()
-                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(foreground).child("Context window"))
+                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(foreground).child(widgets::i18n::t("Context window")))
                 .child(div().text_xs().text_color(muted).child(format!("{percent:.1}% used"))),
         )
         .child(
@@ -171,7 +173,9 @@ pub fn render(session: &PiSession, cx: &App) -> AnyElement {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child("The current size is unknown until the next response (e.g. right after compaction)."),
+                    .child(widgets::i18n::t(
+                        "The current size is unknown until the next response (e.g. right after compaction).",
+                    )),
             )
         })
         .child(v_flex().gap_1().children(category_rows))
@@ -180,7 +184,9 @@ pub fn render(session: &PiSession, cx: &App) -> AnyElement {
             div()
                 .text_xs()
                 .text_color(muted)
-                .child("Categories are estimated from the conversation (≈4 characters per token); totals come from pi."),
+                .child(widgets::i18n::t(
+                    "Categories are estimated from the conversation (≈4 characters per token); totals come from pi.",
+                )),
         )
         .into_any_element()
 }
@@ -206,7 +212,7 @@ fn row(
         .gap_2()
         .text_xs()
         .child(swatch)
-        .child(div().flex_1().text_color(foreground).child(label))
+        .child(div().flex_1().text_color(foreground).child(widgets::i18n::t(&(label))))
         .child(div().text_color(foreground).child(format!(
             "{}{}",
             if color.is_some() { "≈ " } else { "" },
@@ -238,7 +244,7 @@ fn session_totals(stats: &SessionStats, foreground: Hsla, muted: Hsla) -> Div {
         h_flex()
             .justify_between()
             .text_xs()
-            .child(div().text_color(muted).child(label))
+            .child(div().text_color(muted).child(widgets::i18n::t(&(label))))
             .child(div().text_color(foreground).child(value))
     };
     v_flex()
@@ -248,7 +254,7 @@ fn session_totals(stats: &SessionStats, foreground: Hsla, muted: Hsla) -> Div {
                 .text_xs()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(foreground)
-                .child("This session"),
+                .child(widgets::i18n::t("This session")),
         )
         .child(line("Input", format_tokens(tokens.input)))
         .child(line("Output", format_tokens(tokens.output)))

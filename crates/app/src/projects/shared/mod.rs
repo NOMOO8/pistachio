@@ -80,7 +80,7 @@ pub fn problem(project: &projects::Project, cx: &App) -> Option<Problem> {
         }
         // After a failed sign-in, or when Google signed the account out, why.
         let text = google.error().map_or_else(
-            || "Sign in with Google to sync this project.".into(),
+            || widgets::i18n::t("Sign in with Google to sync this project."),
             |error| {
                 let mut chars = error.chars();
                 chars
@@ -224,7 +224,7 @@ pub fn create(
 ) {
     let google = cx.global::<Google>();
     let (Some(drive), Some(me)) = (google.drive(), google.account().cloned()) else {
-        done(Err("Sign in with Google first.".into()), cx);
+        done(Err(widgets::i18n::t("Sign in with Google first.")), cx);
         return;
     };
     let project = match Projects::create(cx, name) {

@@ -192,18 +192,20 @@ fn describe(view: &RateView) -> (bool, String, String) {
             let (text, tip) = match accuracy {
                 Accuracy::Exact => (
                     format!("{rate} tok/s"),
-                    "Exact: the provider counts the tokens as the model writes.".to_owned(),
+                    widgets::i18n::t(
+                        "Exact: the provider counts the tokens as the model writes.",
+                    ),
                 ),
                 Accuracy::Estimate {
                     typical_error,
                     replies: 0,
                 } => (
                     format!("~{rate} tok/s"),
-                    format!(
+                    widgets::i18n::tf(
                         "Only an estimate, from the text as it streams. Still learning this \
-                         model's tokenizer: expect it to be off by about ±{:.0}%. The exact \
+                         model's tokenizer: expect it to be off by about ±{}%. The exact \
                          figure is shown when the reply ends.",
-                        typical_error * 100.
+                        &[&format!("{:.0}", &typical_error * 100.)],
                     ),
                 ),
                 Accuracy::Estimate {
@@ -211,11 +213,14 @@ fn describe(view: &RateView) -> (bool, String, String) {
                     replies,
                 } => (
                     format!("~{rate} tok/s"),
-                    format!(
+                    widgets::i18n::tf(
                         "Only an estimate, from the text as it streams. For this model it has \
-                         been off by ±{:.0}% on average (its last {replies} replies). The exact \
+                         been off by ±{}% on average (its last {} replies). The exact \
                          figure is shown when the reply ends.",
-                        (typical_error * 100.).max(1.)
+                        &[
+                            &format!("{:.0}", &(typical_error * 100.).max(1.)), 
+                            &replies.to_string(), 
+                        ],
                     ),
                 ),
             };
@@ -224,18 +229,18 @@ fn describe(view: &RateView) -> (bool, String, String) {
         RateView::Done(done) if done.estimated => (
             false,
             format!("avg. ~{} tok/s", done.per_second.round()),
-            format!(
-                "The reply's average, estimated from its text: about {} tokens in {:.1} s. \
+            widgets::i18n::tf(
+                "The reply's average, estimated from its text: about {} tokens in {} s. \
                  This model's server doesn't count them.",
-                done.tokens, done.seconds
+                &[&done.tokens.to_string(),  &format!("{:.1}", &done.seconds)],
             ),
         ),
         RateView::Done(done) => (
             false,
             format!("avg. {} tok/s", done.per_second.round()),
-            format!(
-                "The reply's average, exact: {} tokens in {:.1} s, counted by the provider.",
-                done.tokens, done.seconds
+            widgets::i18n::tf(
+                "The reply's average, exact: {} tokens in {} s, counted by the provider.",
+                &[&done.tokens.to_string(),  &format!("{:.1}", &done.seconds)],
             ),
         ),
     }

@@ -38,8 +38,8 @@ pub(in crate::sidebar) fn project_row(
             .quiet(cx)
             .xsmall()
             .icon(icon)
-            .accessibility_label(label)
-            .tooltip(label)
+            .accessibility_label(widgets::i18n::t(&(label)))
+            .tooltip(widgets::i18n::t(&(label)))
             .on_click(cx.listener(move |_, _, window, cx| {
                 window.prevent_default();
                 cx.stop_propagation();
@@ -169,8 +169,8 @@ pub(in crate::sidebar) fn sync_problem_row(
     use crate::projects::shared::Fix;
     let warning = widgets::theme::palette(cx).warning;
     let label = match problem.fix {
-        Fix::SignIn => "Sign in",
-        Fix::TryAgain => "Try again",
+        Fix::SignIn => widgets::i18n::t("Sign in"),
+        Fix::TryAgain => widgets::i18n::t("Try again"),
     };
     let fix = problem.fix;
     h_flex()
@@ -225,9 +225,9 @@ pub(in crate::sidebar) fn members_row(
     let faces = members.into_iter().enumerate().map(move |(index, member)| {
         let hue = face_hue(&member.email);
         let tip = SharedString::from(match (member.owner, member.joined) {
-            (true, _) => format!("{} · owner", member.label()),
+            (true, _) => format!("{} · {}", member.label(), widgets::i18n::t("owner")),
             (false, true) => member.label().to_owned(),
-            (false, false) => format!("{} · invited", member.label()),
+            (false, false) => format!("{} · {}", member.label(), widgets::i18n::t("invited")),
         });
         div()
             .id(ElementId::Name(
@@ -278,7 +278,7 @@ pub(in crate::sidebar) fn members_row(
             div()
                 .id(ElementId::Name(format!("invite:{}", project.id).into()))
                 .role(Role::Button)
-                .aria_label("Invite people")
+                .aria_label(widgets::i18n::t("Invite people"))
                 .flex_none()
                 .size(px(21.))
                 .rounded_full()
@@ -292,7 +292,8 @@ pub(in crate::sidebar) fn members_row(
                 .cursor_pointer()
                 .hover(move |style| style.text_color(foreground).border_color(muted))
                 .tooltip(|window, cx| {
-                    component::tooltip::Tooltip::new("Invite people").build(window, cx)
+                    component::tooltip::Tooltip::new(widgets::i18n::t("Invite people"))
+                        .build(window, cx)
                 })
                 .on_click(cx.listener(move |_, _, window, cx| {
                     window.prevent_default();
@@ -379,8 +380,8 @@ pub(in crate::sidebar) fn project_profile_row(
                         .quiet(cx)
                         .xsmall()
                         .icon(Icon::from(AppIcon::LogOut))
-                        .accessibility_label(leave)
-                        .tooltip(leave)
+                        .accessibility_label(widgets::i18n::t(&(leave)))
+                        .tooltip(widgets::i18n::t(&(leave)))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
@@ -451,7 +452,7 @@ pub(in crate::sidebar) fn files_row(
                 .truncate()
                 .text_sm()
                 .text_color(foreground)
-                .child("Files"),
+                .child(widgets::i18n::t("Files")),
         )
         .child(
             div()
@@ -476,8 +477,8 @@ pub(in crate::sidebar) fn files_row(
                         .quiet(cx)
                         .xsmall()
                         .icon(IconName::FolderOpen)
-                        .accessibility_label(OPEN_FOLDER)
-                        .tooltip(OPEN_FOLDER)
+                        .accessibility_label(widgets::i18n::t(&(OPEN_FOLDER)))
+                        .tooltip(widgets::i18n::t(&(OPEN_FOLDER)))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
@@ -534,8 +535,11 @@ pub(in crate::sidebar) fn their_session_row(
         .when(active, |this| this.bg(active_bg))
         .hover(|style| style.bg(hover_bg))
         .tooltip(move |window, cx| {
-            component::tooltip::Tooltip::new(format!("{author}'s conversation · read only"))
-                .build(window, cx)
+            component::tooltip::Tooltip::new(widgets::i18n::tf(
+                "{}'s conversation · read only",
+                &[&author],
+            ))
+            .build(window, cx)
         })
         .on_click(cx.listener(move |_, _, _, cx| cx.emit(open.clone())))
         .child(

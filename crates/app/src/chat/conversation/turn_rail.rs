@@ -216,9 +216,15 @@ impl Render for TurnRail {
 fn card(turn: &Turn, index: usize, count: usize, colors: (Hsla, Hsla, Hsla, Hsla)) -> Div {
     let (popover, border, foreground, muted) = colors;
     let heading = match turn.attached {
-        0 => format!("Turn {} of {count}", index + 1),
-        1 => format!("Turn {} of {count} · 1 file attached", index + 1),
-        files => format!("Turn {} of {count} · {files} files attached", index + 1),
+        0 => widgets::i18n::tf("Turn {} of {}", &[&(index + 1).to_string(), &count.to_string()]),
+        1 => widgets::i18n::tf(
+            "Turn {} of {} · 1 file attached",
+            &[&(index + 1).to_string(), &count.to_string()],
+        ),
+        files => widgets::i18n::tf(
+            "Turn {} of {} · {} files attached",
+            &[&(index + 1).to_string(), &count.to_string(), &files.to_string()],
+        ),
     };
     div()
         .absolute()
@@ -238,7 +244,7 @@ fn card(turn: &Turn, index: usize, count: usize, colors: (Hsla, Hsla, Hsla, Hsla
         .child(div().text_xs().text_color(muted).child(heading))
         .child(div().text_sm().text_color(foreground).line_clamp(4).child(
             if turn.prompt.is_empty() {
-                "(no text)".to_owned()
+                widgets::i18n::t("(no text)")
             } else {
                 turn.prompt.clone()
             },

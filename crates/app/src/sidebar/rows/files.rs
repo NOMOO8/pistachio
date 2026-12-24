@@ -45,9 +45,11 @@ pub(in crate::sidebar) fn artifact_row(
     let missing = artifact.state.missing;
     let status_tip: Option<SharedString> = match &status {
         FileStatus::Local => None,
-        FileStatus::Sharing => Some("Sharing…".into()),
-        FileStatus::Shared => Some("Shared".into()),
-        FileStatus::Failed(why) => Some(format!("Not shared yet: {why}").into()),
+        FileStatus::Sharing => Some(widgets::i18n::t("Sharing…").into()),
+        FileStatus::Shared => Some(widgets::i18n::t("Shared").into()),
+        FileStatus::Failed(why) => {
+            Some(widgets::i18n::tf("Not shared yet: {}", &[&why.as_str()]).into())
+        }
     };
     let label = match (&status_tip, missing) {
         (Some(tip), true) => format!("{}, {tip}, deleted on this computer", artifact.name),
@@ -113,7 +115,7 @@ pub(in crate::sidebar) fn artifact_row(
                 .text_xs()
                 .text_color(muted)
                 .child(if missing {
-                    SharedString::from("deleted here")
+                    SharedString::from(widgets::i18n::t("deleted here"))
                 } else {
                     relative_time(artifact.modified, now).into()
                 }),
@@ -134,8 +136,8 @@ pub(in crate::sidebar) fn artifact_row(
                         .quiet(cx)
                         .xsmall()
                         .icon(IconName::FolderOpen)
-                        .accessibility_label(reveal_label)
-                        .tooltip(reveal_label)
+                        .accessibility_label(widgets::i18n::t(&(reveal_label)))
+                        .tooltip(widgets::i18n::t(&(reveal_label)))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
@@ -148,8 +150,8 @@ pub(in crate::sidebar) fn artifact_row(
                             .quiet(cx)
                             .xsmall()
                             .icon(IconName::Delete)
-                            .accessibility_label("Remove from the project")
-                            .tooltip("Remove from the project")
+                            .accessibility_label(widgets::i18n::t("Remove from the project"))
+                            .tooltip(widgets::i18n::t("Remove from the project"))
                             .on_click(cx.listener(move |_, _, window, cx| {
                                 window.prevent_default();
                                 cx.stop_propagation();
@@ -169,7 +171,8 @@ pub(in crate::sidebar) fn all_files_row(
     let theme = cx.theme();
     let (muted, hover_bg) = (theme.muted_foreground, theme.secondary_hover);
     let show = SidebarEvent::ShowArtifacts(project.to_owned());
-    let label = SharedString::from(format!("All {total} files"));
+    let total = total.to_string();
+    let label = SharedString::from(widgets::i18n::tf("All {} files", &[&total]));
     h_flex()
         .id(ElementId::Name(format!("all-files:{project}").into()))
         .role(Role::Button)

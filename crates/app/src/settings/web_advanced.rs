@@ -387,7 +387,7 @@ fn levels(level: Effort, weak: WeakEntity<SettingsView>) -> SettingItem {
                         .quiet(cx)
                         .small()
                         .icon(Icon::from(widgets::AppIcon::RotateCcw))
-                        .label("Reset")
+                        .label(widgets::i18n::t("Reset"))
                         .tooltip(SharedString::from(format!(
                             "{} and the settings for every level, as they come",
                             level.label()

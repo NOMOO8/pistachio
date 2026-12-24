@@ -45,7 +45,7 @@ impl MainWindow {
         ));
         open_form_dialog(None, window, cx, move |dialog_view, _, _| {
             dialog_view
-                .title("Host file sharing")
+                .title(widgets::i18n::t("Host file sharing"))
                 .w(px(600.))
                 .child(dialog.clone())
         });
@@ -89,9 +89,9 @@ impl MainWindow {
                     }
                     if let Some(error) = error {
                         window.push_notification(
-                            Notification::error(format!(
-                                "Made the project on this computer, but couldn't share it: \
-                                 {error}"
+                            Notification::error(widgets::i18n::tf(
+                                "Made the project on this computer, but couldn't share it: {}",
+                                &[&error.to_string()],
                             )),
                             cx,
                         );
@@ -134,7 +134,7 @@ impl MainWindow {
         };
         let input = cx.new(|cx| {
             let mut input = InputState::new(window, cx)
-                .placeholder("Project name")
+                .placeholder(widgets::i18n::t("Project name"))
                 .default_value(current);
             input.select_all(window, cx);
             input
@@ -150,7 +150,7 @@ impl MainWindow {
         open_form_dialog(Some(focus), window, cx, move |dialog, _, _| {
             let submit = submit.clone();
             dialog
-                .title("Rename project")
+                .title(widgets::i18n::t("Rename project"))
                 .w(px(420.))
                 .child(Input::new(&input))
                 .footer(
@@ -160,13 +160,13 @@ impl MainWindow {
                         .gap_2()
                         .child(
                             Button::new("project-name-cancel")
-                                .label("Cancel")
+                                .label(widgets::i18n::t("Cancel"))
                                 .on_click(|_, window, cx| window.close_dialog(cx)),
                         )
                         .child(
                             Button::new("project-name-ok")
                                 .primary()
-                                .label("Rename")
+                                .label(widgets::i18n::t("Rename"))
                                 .on_click(move |_, window, cx| submit(window, cx)),
                         ),
                 )
@@ -190,19 +190,20 @@ impl MainWindow {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let id = id.clone();
             alert
-                .title(format!("Move “{name}” to the trash?"))
-                .description(
+                .title(widgets::i18n::tf("Move “{}” to the trash?", &[&name]))
+                .description(widgets::i18n::t(
                     "The project and the files in its artifacts folder go to the trash. Its \
                      conversations are kept: they are listed under Chat and Code again.",
-                )
+                ))
                 .confirm()
-                .ok_text("Move to trash")
+                .ok_text(widgets::i18n::t("Move to trash"))
                 .ok_variant(component::button::ButtonVariant::Danger)
                 .on_ok(move |_, window, cx| {
                     if let Err(error) = Projects::trash(cx, &id) {
                         window.push_notification(
-                            Notification::error(format!(
-                                "Could not move the project to the trash: {error}"
+                            Notification::error(widgets::i18n::tf(
+                                "Could not move the project to the trash: {}",
+                                &[&error.to_string()],
                             )),
                             cx,
                         );
@@ -228,27 +229,29 @@ impl MainWindow {
                 .as_ref()
                 .map(|hosted| hosted.device.clone())
                 .filter(|device| !device.is_empty())
-                .unwrap_or_else(|| "its device".to_owned());
+                .unwrap_or_else(|| widgets::i18n::t("its device"));
             Some((project.name.clone(), shared.is_mine(), device))
         }) else {
             return;
         };
         let (title, description, ok) = if mine {
             (
-                format!("Stop sharing “{name}”?"),
-                format!(
-                    "It is deleted from {device} for everyone in it. It stays on this computer \
-                     as a local project, with its files and conversations."
+                widgets::i18n::tf("Stop sharing “{}”?", &[&name]),
+                widgets::i18n::tf(
+                    "It is deleted from {} for everyone in it. It stays on this computer as a \
+                     local project, with its files and conversations.",
+                    &[&device],
                 ),
-                "Stop sharing",
+                widgets::i18n::t("Stop sharing"),
             )
         } else {
             (
-                format!("Leave “{name}”?"),
-                "Its files stop coming here, and the project goes to the trash on this \
-                 computer. Your conversations are kept. Its owner can invite you again."
-                    .to_owned(),
-                "Leave",
+                widgets::i18n::tf("Leave “{}”?", &[&name]),
+                widgets::i18n::t(
+                    "Its files stop coming here, and the project goes to the trash on this \
+                     computer. Your conversations are kept. Its owner can invite you again.",
+                ),
+                widgets::i18n::t("Leave"),
             )
         };
         window.open_alert_dialog(cx, move |alert, _, _| {
@@ -272,9 +275,14 @@ impl MainWindow {
                             }
                         });
                         let notification = match result {
-                            Ok(()) if mine => Notification::success("Stopped sharing the project"),
-                            Ok(()) => Notification::success("Left the project"),
-                            Err(error) => Notification::error(format!("Couldn't do that: {error}")),
+                            Ok(()) if mine => {
+                                Notification::success(widgets::i18n::t("Stopped sharing the project"))
+                            }
+                            Ok(()) => Notification::success(widgets::i18n::t("Left the project")),
+                            Err(error) => Notification::error(widgets::i18n::tf(
+                                "Couldn't do that: {}",
+                                &[&error.to_string()],
+                            )),
                         };
                         let _ = handle.update(cx, |_, window, cx| {
                             window.push_notification(notification, cx);
@@ -301,18 +309,23 @@ impl MainWindow {
             return;
         };
         let description = if shared {
-            "It is no longer shared: it goes to the trash in Google Drive (kept there 30 days), \
-             also for the other members. The file on this computer stays where it is."
+            widgets::i18n::t(
+                "It is no longer shared: it goes to the trash in Google Drive (kept there 30 \
+                 days), also for the other members. The file on this computer stays where it is.",
+            )
         } else {
-            "It leaves the project's files. The file on this computer stays where it is."
+            widgets::i18n::t("It leaves the project's files. The file on this computer stays where it is.")
         };
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (id, name) = (id.clone(), name.clone());
             alert
-                .title(format!("Remove “{name}” from the project?"))
-                .description(description)
+                .title(widgets::i18n::tf(
+                    "Remove “{}” from the project?",
+                    &[&name],
+                ))
+                .description(description.clone())
                 .confirm()
-                .ok_text("Remove")
+                .ok_text(widgets::i18n::t("Remove"))
                 .ok_variant(component::button::ButtonVariant::Danger)
                 .on_ok(move |_, _, cx| {
                     crate::projects::files::remove(cx, &id, name.clone());

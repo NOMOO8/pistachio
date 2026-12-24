@@ -285,7 +285,7 @@ pub(super) fn rows(weak: &WeakEntity<SettingsView>, cx: &mut App) -> AnyElement 
                 div()
                     .text_sm()
                     .text_color(muted)
-                    .child("Nothing is connected here yet.")
+                    .child(widgets::i18n::t("Nothing is connected here yet."))
             }),
         )
         .child(
@@ -294,14 +294,14 @@ pub(super) fn rows(weak: &WeakEntity<SettingsView>, cx: &mut App) -> AnyElement 
                     Button::new("settings-add-models")
                         .form_other(cx)
                         .icon(Icon::from(IconName::Plus).text_color(accent))
-                        .label("Add models…")
+                        .label(widgets::i18n::t("Add models…"))
                         .on_click(open(Open::Start)),
                 )
                 .child(
                     Button::new("settings-edit-models")
                         .form_other(cx)
                         .icon(Icon::from(AppIcon::SquarePen).text_color(accent))
-                        .label("Edit models.json…")
+                        .label(widgets::i18n::t("Edit models.json…"))
                         .on_click(open(Open::Json)),
                 ),
         )
@@ -323,32 +323,31 @@ fn row(
     let device = connected.device_online.get(&provider.id).copied();
     let (color, state): (Option<Hsla>, String) =
         match (&run, device, connected.online.get(&provider.id)) {
-            (Some((_, RunState::Running)), ..) => (Some(palette.success), "Running".into()),
-            (Some((_, RunState::Starting)), ..) => (Some(palette.warning), "Starting…".into()),
-            (Some((_, RunState::Stopped)), ..) => (Some(muted), "Stopped".into()),
+            (Some((_, RunState::Running)), ..) => (Some(palette.success), widgets::i18n::t("Running")),
+            (Some((_, RunState::Starting)), ..) => (Some(palette.warning), widgets::i18n::t("Starting…")),
+            (Some((_, RunState::Stopped)), ..) => (Some(muted), widgets::i18n::t("Stopped")),
             (None, Some(online), _) => {
                 let models = provider.models.len();
                 let up = connected.up.get(&provider.id).map(|up| {
                     if models == 1 {
                         if *up == 1 {
-                            " · running"
+                            widgets::i18n::t(" · running")
                         } else {
-                            " · not running"
+                            widgets::i18n::t(" · not running")
                         }
-                        .to_owned()
                     } else {
                         format!(" · {up} of {models} running")
                     }
                 });
                 let (color, word) = if online {
-                    (palette.success, "Online")
+                    (palette.success, widgets::i18n::t("Online"))
                 } else {
-                    (palette.error, "Offline")
+                    (palette.error, widgets::i18n::t("Offline"))
                 };
                 (Some(color), format!("{word}{}", up.unwrap_or_default()))
             }
-            (None, None, Some(true)) => (Some(palette.success), "Online".into()),
-            (None, None, Some(false)) => (Some(palette.error), "Offline".into()),
+            (None, None, Some(true)) => (Some(palette.success), widgets::i18n::t("Online")),
+            (None, None, Some(false)) => (Some(palette.error), widgets::i18n::t("Offline")),
             (None, None, None) => (None, String::new()),
         };
     let id = provider.id.clone();
@@ -472,8 +471,8 @@ fn confirm(
     let label = provider.label();
     let models = match provider.models.len() {
         0 => String::new(),
-        1 => " and its model".to_owned(),
-        n => format!(" and its {n} models"),
+        1 => widgets::i18n::t(" and its model"),
+        n => widgets::i18n::tf(" and its {} models", &[&n.to_string().as_str()]),
     };
     let (question, yes) = match (&installed, Group::of(provider)) {
         (Some(installed), _) => {
@@ -484,7 +483,10 @@ fn confirm(
                 .map(String::as_str)
                 .collect();
             let question = if what.is_empty() {
-                format!("Remove {label} from pi? Its files stay: another local model uses them.")
+                widgets::i18n::tf(
+                    "Remove {} from pi? Its files stay: another local model uses them.",
+                    &[&label],
+                )
             } else {
                 let size = if installed.size > 0 {
                     format!(
@@ -494,26 +496,33 @@ fn confirm(
                 } else {
                     String::new()
                 };
-                format!(
-                    "Remove {label} from pi and delete {} from this device{size}?",
-                    what.join(" and ")
+                widgets::i18n::tf(
+                    "Remove {} from pi and delete {} from this device{}?",
+                    &[&label, &what.join(" and ").as_str(), &size.as_str()],
                 )
             };
-            (question, "Delete")
+            (question, widgets::i18n::t("Delete"))
         }
         (None, Group::ThisDevice) => (
-            format!(
-                "Remove {label}{models} from pi? The server and its models stay on this device."
+            widgets::i18n::tf(
+                "Remove {}{} from pi? The server and its models stay on this device.",
+                &[&label, &models.as_str()],
             ),
-            "Remove",
+            widgets::i18n::t("Remove"),
         ),
         (None, Group::OtherDevices) => (
-            format!("Remove {label}{models} from pi? Nothing changes on that device."),
-            "Remove",
+            widgets::i18n::tf(
+                "Remove {}{} from pi? Nothing changes on that device.",
+                &[&label, &models.as_str()],
+            ),
+            widgets::i18n::t("Remove"),
         ),
         (None, Group::Api) => (
-            format!("Remove {label}{models} and its API key from pi?"),
-            "Remove",
+            widgets::i18n::tf(
+                "Remove {}{} and its API key from pi?",
+                &[&label, &models.as_str()],
+            ),
+            widgets::i18n::t("Remove"),
         ),
     };
     let id = provider.id.clone();
@@ -552,7 +561,7 @@ fn confirm(
         .child(
             Button::new(SharedString::from(format!("keep:{id}")))
                 .form_other(cx)
-                .label("Keep")
+                .label(widgets::i18n::t("Keep"))
                 .disabled(connected.busy)
                 .on_click(keep),
         )

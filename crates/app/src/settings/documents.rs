@@ -19,13 +19,13 @@ use widgets::theme::palette;
 use widgets::{AppIcon, QuietButton as _};
 
 pub(super) fn page() -> SettingPage {
-    SettingPage::new("Document parsing")
+    SettingPage::new(widgets::i18n::t("Document parsing"))
         .icon(AppIcon::Files).topics(["attachment", "attach", "upload", "file", "book", "paper", "convert", "read", "essay", "article", "report", "documents", "books", "novel", "ebook", "scanned", "files", "letter", "pages", "statement", "thesis", "homework"])
-        .description(
+        .description(widgets::i18n::t(
             "How documents are read: the ones you attach to a chat, PDF files that chats find on \
              the web, and those that pi reads in Code sessions on this computer.",
-        )
-        .group(SettingGroup::new().title("Parser").about("What reads PDF and Office files: the built-in reader, or one you download.").topics(["spreadsheet", "CSV", "slides", "presentation", "docx", "OCR", "handwriting", "table", "textbook", "Markdown", "convert", "extract", "invoice", "receipt", "contract", "scan", "ODT", "RTF", "EPUB", "scanned", "photo of a page", "tables", "formulas", "form", "bank statement", "letter", "thesis", "HTML", "text recognition", "xlsx", "pptx", "keynote"]).item(
+        ))
+        .group(SettingGroup::new().title(widgets::i18n::t("Parser")).about("What reads PDF and Office files: the built-in reader, or one you download.").topics(["spreadsheet", "CSV", "slides", "presentation", "docx", "OCR", "handwriting", "table", "textbook", "Markdown", "convert", "extract", "invoice", "receipt", "contract", "scan", "ODT", "RTF", "EPUB", "scanned", "photo of a page", "tables", "formulas", "form", "bank statement", "letter", "thesis", "HTML", "text recognition", "xlsx", "pptx", "keynote"]).item(
             SettingItem::render(|_, _, cx| {
                 crate::app::online::refresh(cx);
                 rows(cx)
@@ -42,7 +42,7 @@ pub(super) fn page() -> SettingPage {
             ]),
         ))
         .group(
-            SettingGroup::new().title("Long files in chats").item(
+            SettingGroup::new().title(widgets::i18n::t("Long files in chats")).item(
                 number(
                     "Send whole up to",
                     "Longer text goes to the model shortened: its start, its outline and the parts \
@@ -75,7 +75,7 @@ fn whole_text() -> Number {
     .shown(|stop| match WHOLE_TEXT.get(stop as usize) {
         Some(kb) if *kb < 1024 => format!("{kb} KB"),
         Some(kb) => format!("{} MB", kb / 1024),
-        None => "All that fits".into(),
+        None => widgets::i18n::t("All that fits"),
     })
 }
 
@@ -205,7 +205,9 @@ fn state(parsers: &DocumentParsers, parser: Parser) -> State {
             }
         }
         if chosen && state.problem.is_none() {
-            state.problem = Some("Not downloaded: the built-in reader is used instead".into());
+            state.problem = Some(widgets::i18n::t(
+                "Not downloaded: the built-in reader is used instead",
+            ));
         }
         return state;
     }
@@ -331,7 +333,7 @@ fn row(parser: Parser, state: State, busy: bool, cx: &App) -> Div {
                             .text_xs()
                             .text_color(accent)
                             .debug_selector(move || format!("parser-in-use-{}", parser.id()))
-                            .child("In use"),
+                            .child(widgets::i18n::t("In use")),
                     )
                 })
                 .children(buttons),
@@ -360,15 +362,15 @@ fn details(parser: Parser) -> Option<Details> {
         link: None,
         icon: AppIcon::Package.into(),
         name: format!("{} {}", parser.label(), download.version()),
-        note: "The parser and the Python packages it is built on".into(),
+        note: widgets::i18n::t("The parser and the Python packages it is built on"),
         size: download.packages_size(),
     }];
     if download.models_size() > 0 {
         parts.push(Part {
             link: None,
             icon: AppIcon::Brain.into(),
-            name: "Models".into(),
-            note: "From Hugging Face; they run on this computer".into(),
+            name: widgets::i18n::t("Models"),
+            note: widgets::i18n::t("From Hugging Face; they run on this computer"),
             size: download.models_size(),
         });
     }
@@ -376,14 +378,14 @@ fn details(parser: Parser) -> Option<Details> {
         link: None,
         icon: AppIcon::CodeXml.into(),
         name: format!("Python {}", python_env::catalog::PYTHON_VERSION),
-        note: "A private copy; your own Python is not touched".into(),
+        note: widgets::i18n::t("A private copy; your own Python is not touched"),
         size: download.platform.python_size,
     });
     parts.push(Part {
         link: None,
         icon: AppIcon::Wrench.into(),
         name: format!("uv {}", python_env::catalog::UV_VERSION),
-        note: "Installs the rest, and is deleted afterwards".into(),
+        note: widgets::i18n::t("Installs the rest, and is deleted afterwards"),
         size: download.platform.uv_size,
     });
     Some(Details {
@@ -392,10 +394,10 @@ fn details(parser: Parser) -> Option<Details> {
         parts,
         size: download.size(),
         disk_size: download.disk_size(),
-        note: format!(
+        note: widgets::i18n::tf(
             "It goes into Pistachio's own folder, reads documents without using the network, and \
              you can remove it at any time. License: {}",
-            parser.license_note()
+            &[&parser.license_note()],
         ),
     })
 }
@@ -404,7 +406,7 @@ fn cancel_button(id: &'static str, cx: &App) -> Button {
     Button::new(id)
         .form_other(cx)
         .icon(IconName::Close)
-        .label("Cancel")
+        .label(widgets::i18n::t("Cancel"))
         .on_click(|_, window, cx| window.close_dialog(cx))
 }
 
@@ -420,7 +422,7 @@ fn ask_to_remove(parser: Parser, window: &mut Window, cx: &mut App) {
             ""
         };
         dialog
-            .title(format!("Remove {}?", parser.label()))
+            .title(widgets::i18n::tf("Remove {}?", &[&parser.label()]))
             .w(px(420.))
             .child(
                 div()
@@ -440,7 +442,7 @@ fn ask_to_remove(parser: Parser, window: &mut Window, cx: &mut App) {
                         Button::new("parser-remove")
                             .form_danger(cx)
                             .icon(AppIcon::Trash)
-                            .label("Remove")
+                            .label(widgets::i18n::t("Remove"))
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
                                 document_parsers(cx)

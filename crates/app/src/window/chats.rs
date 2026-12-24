@@ -219,13 +219,15 @@ impl MainWindow {
             .session()
             .read(cx)
             .display_title()
-            .unwrap_or_else(|| "A chat".to_owned());
+            .unwrap_or_else(|| widgets::i18n::t("A chat"));
         match event {
             ChatEvent::Stopped => {
                 let (notify, attention) = notify_settings(cx);
                 if notify {
-                    window
-                        .push_notification(Notification::error(format!("{title}: pi stopped")), cx);
+                    window.push_notification(
+                        Notification::error(format!("{title}{}", widgets::i18n::t(": pi stopped"))),
+                        cx,
+                    );
                 }
                 if attention && !window.is_window_active() {
                     window.request_attention();
@@ -250,7 +252,10 @@ impl MainWindow {
                 }
                 let (notify, attention) = notify_settings(cx);
                 if notify {
-                    window.push_notification(Notification::success(format!("{title}: done")), cx);
+                    window.push_notification(
+                        Notification::success(format!("{title}{}", widgets::i18n::t(": done"))),
+                        cx,
+                    );
                 }
                 if attention && !window.is_window_active() {
                     window.request_attention();
@@ -262,7 +267,10 @@ impl MainWindow {
                 let (notify, attention) = notify_settings(cx);
                 if notify {
                     window.push_notification(
-                        Notification::warning(format!("{title} needs your input")),
+                        Notification::warning(format!(
+                            "{title}{}",
+                            widgets::i18n::t(" needs your input")
+                        )),
                         cx,
                     );
                 }

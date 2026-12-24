@@ -44,7 +44,7 @@ pub fn open_prompt(prompt: Prompt, window: &mut Window, cx: &mut App) {
                     .child(div().text_sm().child(text.clone()))
                     .child(Input::new(&input))
                     .child(div().text_xs().text_color(muted).child(
-                        "Sent only to ssh for this connection; Pistachio does not store it.",
+                        widgets::i18n::t("Sent only to ssh for this connection; Pistachio does not store it."),
                     )),
             )
             .on_close(move |_, _, _| closed(None))
@@ -53,7 +53,7 @@ pub fn open_prompt(prompt: Prompt, window: &mut Window, cx: &mut App) {
                     .w_full()
                     .justify_end()
                     .gap_2()
-                    .child(Button::new("prompt-cancel").label("Cancel").on_click(
+                    .child(Button::new("prompt-cancel").label(widgets::i18n::t("Cancel")).on_click(
                         move |_, window, cx| {
                             cancel(None);
                             window.close_dialog(cx);
@@ -62,7 +62,7 @@ pub fn open_prompt(prompt: Prompt, window: &mut Window, cx: &mut App) {
                     .child(
                         Button::new("prompt-ok")
                             .primary()
-                            .label("Continue")
+                            .label(widgets::i18n::t("Continue"))
                             .on_click(move |_, window, cx| submit(window, cx)),
                     ),
             )

@@ -86,7 +86,10 @@ impl MainWindow {
                 drop(self.open_session(None, &summary, window, cx));
             }
             Err(error) => window.push_notification(
-                Notification::error(format!("Couldn't copy the conversation: {error}")),
+                Notification::error(widgets::i18n::tf(
+                    "Couldn't copy the conversation: {}",
+                    &[&error.to_string()],
+                )),
                 cx,
             ),
         }
@@ -147,7 +150,7 @@ impl MainWindow {
             let _ = cx.update(|window, cx| {
                 if files.is_empty() {
                     window.push_notification(
-                        Notification::info("This folder has no files to add."),
+                        Notification::info(widgets::i18n::t("This folder has no files to add.")),
                         cx,
                     );
                     return;
@@ -155,29 +158,32 @@ impl MainWindow {
                 let count = files.len();
                 let size = crate::ui::download::size_label(bytes);
                 let more = if cut {
-                    format!(" (the first {count}; the folder has more)")
+                    widgets::i18n::tf(" (the first {}; the folder has more)", &[&count.to_string()])
                 } else {
                     String::new()
                 };
                 let what = if label.starts_with("Share") {
-                    "shares them with its members and keeps sharing their changes"
+                    widgets::i18n::t("shares them with its members and keeps sharing their changes")
                 } else {
-                    "copies them into it and keeps their changes"
+                    widgets::i18n::t("copies them into it and keeps their changes")
                 };
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let files = files.clone();
                     let (project, root) = (project.clone(), root.clone());
                     alert
-                        .title(format!("Add {count} files ({size}) to “{project_name}”?"))
-                        .description(format!(
-                            "Every file of this folder that git doesn't ignore{more}. The project \
-                             {what}."
+                        .title(widgets::i18n::tf(
+                            "Add {} files ({}) to “{}”?",
+                            &[&count.to_string(), &size, &project_name],
+                        ))
+                        .description(widgets::i18n::tf(
+                            "Every file of this folder that git doesn't ignore{}. The project {}.",
+                            &[&more, &what],
                         ))
                         .confirm()
                         .ok_text(if label.starts_with("Share") {
-                            "Share all"
+                            widgets::i18n::t("Share all")
                         } else {
-                            "Add all"
+                            widgets::i18n::t("Add all")
                         })
                         .on_ok(move |_, _, cx| {
                             let paths = files

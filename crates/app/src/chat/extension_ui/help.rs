@@ -161,23 +161,23 @@ impl Help {
             Action::Done => button
                 .tinted(palette.accent_icon, cx)
                 .icon(IconName::Check)
-                .label("Done"),
+                .label(widgets::i18n::t("Done")),
             Action::Dismiss => button
                 .tinted(palette.error, cx)
                 .icon(IconName::Close)
-                .label("Dismiss")
-                .tooltip("Dismiss (Esc)"),
+                .label(widgets::i18n::t("Dismiss"))
+                .tooltip(widgets::i18n::t("Dismiss (Esc)")),
             Action::Copy if self.copied => button
                 .tinted(palette.info, cx)
                 .icon(IconName::Check)
-                .label("Copied"),
+                .label(widgets::i18n::t("Copied")),
             Action::Copy => {
                 let command = self.request.command_to_copy().unwrap_or_default();
                 button
                     .tinted(palette.info, cx)
                     .icon(IconName::Copy)
-                    .label("Copy command")
-                    .tooltip(format!("Copy command: {command}"))
+                    .label(widgets::i18n::t("Copy command"))
+                    .tooltip(widgets::i18n::tf("Copy command: {}", &[&command]))
             }
         }
     }
@@ -203,7 +203,7 @@ impl Help {
                         .xsmall()
                         .rounded(ButtonRounded::Size(px(11.)))
                         .icon(icon)
-                        .tooltip(tip)
+                        .tooltip(widgets::i18n::t(&(tip)))
                         .accessibility_label(tip)
                         .on_click(cx.listener(|this, _, _, cx| this.toggle(cx))),
                 ),
@@ -220,7 +220,7 @@ impl Help {
                 .text_xs()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
-                .child(text)
+                .child(widgets::i18n::t(&(text)))
         };
         let code = |text: String| {
             div()
@@ -247,7 +247,7 @@ impl Help {
                         .pt_1()
                         .text_xs()
                         .text_color(muted)
-                        .child(label),
+                        .child(widgets::i18n::t(&(label))),
                 )
                 .child(div().flex_1().min_w_0().child(value))
         };
@@ -302,7 +302,9 @@ impl Help {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child("Nothing runs for you: do it yourself if you agree, then choose Done."),
+                    .child(widgets::i18n::t(
+                        "Nothing runs for you: do it yourself if you agree, then choose Done.",
+                    )),
             )
     }
 }
@@ -333,7 +335,7 @@ impl Render for Help {
                 div()
                     .flex_none()
                     .font_weight(FontWeight::MEDIUM)
-                    .child("Needs your help:"),
+                    .child(widgets::i18n::t("Needs your help:")),
             )
             .child(
                 div()
@@ -348,10 +350,10 @@ impl Render for Help {
             .as_ref()
             .filter(|_| !expanded)
             .and_then(|blocked| blocked.command.lines().next())
-            .map(|command| format!("The sandbox blocked {command}"));
-        let waiting = format!(
+            .map(|command| widgets::i18n::tf("The sandbox blocked {}", &[&command]));
+        let waiting = widgets::i18n::tf(
             "waiting {}",
-            super::question::waited(self.asked.elapsed().as_secs())
+            &[&super::question::waited(self.asked.elapsed().as_secs())],
         );
         let second = h_flex()
             .min_w_0()

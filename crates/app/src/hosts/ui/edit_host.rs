@@ -128,7 +128,7 @@ impl EditHost {
         let command = self.host.pi_command.clone().unwrap_or_default();
         let pi_command = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("pi (installed automatically when missing)")
+                .placeholder(widgets::i18n::t("pi (installed automatically when missing)"))
                 .default_value(command)
         });
         let enter = fields
@@ -165,7 +165,10 @@ impl EditHost {
                 };
                 let hosts = hosts(cx).read(cx);
                 match hosts.other_with_target(&self.host.id, &target) {
-                    Some(other) => Err(format!("“{}” already connects there.", other.label).into()),
+                    Some(other) => Err(
+                        widgets::i18n::tf("“{}” already connects there.", &[&other.label.as_str()])
+                            .into(),
+                    ),
                     None => Ok((label, target)),
                 }
             });
@@ -194,17 +197,19 @@ impl Render for EditHost {
             return div()
                 .text_sm()
                 .text_color(muted)
-                .child("Reading your SSH config…");
+                .child(widgets::i18n::t("Reading your SSH config…"));
         };
         v_flex()
             .w_full()
             .gap_2()
             .when_some(self.config.as_ref(), |this, config| {
-                this.child(div().text_xs().text_color(muted).child(format!(
-                    "From “{}” in ~/.ssh/config. Changes are saved in Pistachio; the file is \
-                     left as it is.",
-                    config.alias
-                )))
+                this.child(div().text_xs().text_color(muted).child(
+                    widgets::i18n::tf(
+                        "From “{}” in ~/.ssh/config. Changes are saved in Pistachio; the \
+                         file is left as it is.",
+                        &[&config.alias.as_str()],
+                    ),
+                ))
             })
             .child(form.fields.render(cx))
             .child(field("Command that starts pi", &form.pi_command, cx))
@@ -212,7 +217,7 @@ impl Render for EditHost {
                 h_flex().justify_end().pt_1().child(
                     Button::new("save-host")
                         .primary()
-                        .label("Save")
+                        .label(widgets::i18n::t("Save"))
                         .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                 ),
             )

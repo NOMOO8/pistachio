@@ -527,7 +527,7 @@ impl LocalModels {
                 let key = choice.key();
                 if self.setup(&key).is_none() {
                     let Some(port) = setups::free_port(&self.setups) else {
-                        return self.fail("No free port for the model.".into(), cx);
+                        return self.fail(widgets::i18n::t("No free port for the model."), cx);
                     };
                     self.setups.push(Setup::of(choice, port));
                     if let Err(error) = setups::save(&self.root, &self.setups) {

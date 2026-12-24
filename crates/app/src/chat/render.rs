@@ -10,12 +10,12 @@ impl ChatView {
         let chat = session.mode() == pi_sessions::Mode::Chat;
         let (headline, subtitle) = if chat {
             (
-                "How can I help?".to_owned(),
-                "Chat · no access to your files".to_owned(),
+                widgets::i18n::t("How can I help?"),
+                widgets::i18n::t("Chat · no access to your files"),
             )
         } else {
             (
-                "What should we build?".to_owned(),
+                widgets::i18n::t("What should we build?"),
                 widgets::short_path(session.cwd(), home.as_deref()),
             )
         };
@@ -81,11 +81,11 @@ impl ChatView {
         let status = hosts.status(host);
         let resumable = session.session_file().is_some();
         let text = if status.is_connected() {
-            format!("pi stopped on {label}.")
+            widgets::i18n::tf("pi stopped on {}.", &[&label])
         } else if hosts.is_turned_off(host) {
-            format!("The connection to {label} is turned off.")
+            widgets::i18n::tf("The connection to {} is turned off.", &[&label])
         } else {
-            format!("The connection to {label} was lost.")
+            widgets::i18n::tf("The connection to {} was lost.", &[&label])
         };
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
@@ -107,7 +107,7 @@ impl ChatView {
                         .text_sm()
                         .text_color(muted)
                         .child(if resumable {
-                            format!("{text} Reconnect to continue this session.")
+                            widgets::i18n::tf("{} Reconnect to continue this session.", &[&text])
                         } else {
                             text
                         }),
@@ -116,9 +116,9 @@ impl ChatView {
                     component::button::Button::new("reconnect")
                         .small()
                         .label(if status.is_busy() {
-                            "Connecting…"
+                            widgets::i18n::t("Connecting…")
                         } else {
-                            "Reconnect"
+                            widgets::i18n::t("Reconnect")
                         })
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatEvent::Reconnect))),
                 )
@@ -146,15 +146,15 @@ impl ChatView {
                     .text_sm()
                     .text_color(muted)
                     .child(if resumable {
-                        "pi stopped. Restart it to continue this session."
+                        widgets::i18n::t("pi stopped. Restart it to continue this session.")
                     } else {
-                        "pi stopped."
+                        widgets::i18n::t("pi stopped.")
                     }),
             )
             .child(
                 component::button::Button::new("restart-pi")
                     .small()
-                    .label("Restart pi")
+                    .label(widgets::i18n::t("Restart pi"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatEvent::Reconnect))),
             )
             .into_any_element()
@@ -198,14 +198,19 @@ fn render_theirs(theirs: &crate::pi::session::Theirs, cx: &App) -> impl IntoElem
                 .text_sm()
                 .text_color(theme.muted_foreground)
                 .truncate()
-                .child(format!("{}'s conversation · read only", theirs.author)),
+                .child(widgets::i18n::tf(
+                    "{}'s conversation · read only",
+                    &[&theirs.author],
+                )),
         )
         .child(
             component::button::Button::new("copy-to-continue")
                 .primary()
                 .small()
-                .label("Copy to continue")
-                .tooltip("Continue it in a conversation of your own; theirs stays as it is")
+                .label(widgets::i18n::t("Copy to continue"))
+                .tooltip(widgets::i18n::t(
+                    "Continue it in a conversation of your own; theirs stays as it is",
+                ))
                 .on_click(|_, window, cx| {
                     window.dispatch_action(Box::new(CopyToContinue), cx);
                 }),

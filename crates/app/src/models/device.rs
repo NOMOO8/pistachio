@@ -622,7 +622,7 @@ fn free_port(ssh: &Ssh, taken: &[u16]) -> Result<u16, String> {
             Some(Line::Port(port)) => Some(port),
             _ => None,
         })
-        .ok_or_else(|| "no free port on the device".to_owned())
+        .ok_or_else(|| widgets::i18n::t("no free port on the device"))
 }
 
 /// Why starting a model on the device failed.

@@ -87,7 +87,7 @@ pub(super) fn model_text(tool: &Tool, edit_in: Option<Mode>, cx: &App) -> AnyEle
             tool.name
         )))
         .icon(Icon::from(AppIcon::Pencil))
-        .label("Edit")
+        .label(widgets::i18n::t("Edit"))
         .xsmall()
         .on_quote(cx)
         .accessibility_label(format!("Edit what the model reads about {}", tool.name))
@@ -154,7 +154,7 @@ pub(super) fn editable_text(
     };
     let name = tool.name.clone();
     let reset = Button::new(SharedString::from(format!("tool-reset-{}", tool.name)))
-        .label("Use the original text")
+        .label(widgets::i18n::t("Use the original text"))
         .xsmall()
         .on_quote(cx)
         .disabled(!changed)
@@ -165,7 +165,7 @@ pub(super) fn editable_text(
     let done = {
         let name = tool.name.clone();
         Button::new(SharedString::from(format!("tool-done-{}", tool.name)))
-            .label("Done")
+            .label(widgets::i18n::t("Done"))
             .xsmall()
             .on_quote(cx)
             .border_1()
@@ -201,7 +201,9 @@ pub(super) fn editable_text(
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child("Saved as you type; used by conversations started afterwards."),
+                        .child(widgets::i18n::t(
+                            "Saved as you type; used by conversations started afterwards.",
+                        )),
                 )
                 .child(h_flex().gap_1().child(reset).child(done)),
         )

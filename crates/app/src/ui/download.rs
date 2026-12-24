@@ -117,9 +117,9 @@ impl Details {
                             .pt_2()
                             .text_xs()
                             .text_color(muted)
-                            .child(format!(
+                            .child(widgets::i18n::tf(
                                 "Missing on {}",
-                                self.on.as_deref().unwrap_or("this computer")
+                                &[&widgets::i18n::t(&(self.on.as_deref().unwrap_or("this computer")))],
                             )),
                     )
                     .children(parts)
@@ -131,11 +131,10 @@ impl Details {
                             .border_t_1()
                             .border_color(theme.border)
                             .text_sm()
-                            .child(div().flex_1().child("Download"))
-                            .child(format!(
+                            .child(div().flex_1().child(widgets::i18n::t("Download")))
+                            .child(widgets::i18n::tf(
                                 "{} · {} on disk",
-                                size_label(self.size),
-                                size_label(self.disk_size)
+                                &[&size_label(self.size), &size_label(self.disk_size)],
                             )),
                     ),
             )
@@ -145,7 +144,7 @@ impl Details {
 
 /// What a button that downloads `size` bytes says.
 pub fn download_label(size: u64) -> String {
-    format!("Download {}", size_label(size))
+    widgets::i18n::tf("Download {}", &[&size_label(size)])
 }
 
 /// The button in a list that downloads `name`, after asking; "No internet" while the internet
@@ -156,7 +155,7 @@ pub fn download_button(id: impl Into<SharedString>, name: &str, size: u64, cx: &
 
 /// What a button that downloads `size` bytes and then runs what it got says.
 pub fn download_and_run_label(size: u64) -> String {
-    format!("Download and run {}", size_label(size))
+    widgets::i18n::tf("Download and run {}", &[&size_label(size)])
 }
 
 /// The button in a list that downloads `name` and runs it, after asking; "No internet" while the
@@ -271,13 +270,19 @@ pub fn time_left(left: u64, bytes_per_second: f64) -> Option<String> {
     }
     let seconds = (left as f64 / bytes_per_second).ceil() as u64;
     Some(match seconds {
-        0..10 => "a few seconds left".to_owned(),
-        10..60 => format!("about {} s left", seconds.div_ceil(5) * 5),
-        60..3600 => format!("about {} min left", seconds.div_ceil(60)),
-        _ => format!(
+        0..10 => widgets::i18n::t("a few seconds left"),
+        10..60 => {
+            widgets::i18n::tf("about {} s left", &[&(seconds.div_ceil(5) * 5).to_string()])
+        },
+        60..3600 => {
+            widgets::i18n::tf("about {} min left", &[&seconds.div_ceil(60).to_string()])
+        }
+        _ => widgets::i18n::tf(
             "about {} h {} min left",
-            seconds / 3600,
-            (seconds % 3600) / 60
+            &[
+                &(seconds / 3600).to_string(),
+                &((seconds % 3600) / 60).to_string(),
+            ],
         ),
     })
 }
@@ -320,11 +325,11 @@ pub fn transfer(
         (done as f64 / total as f64).clamp(0., 1.) as f32
     };
     let amount = if total > 0 {
-        format!("{} of {}", size_label(done), size_label(total))
+        widgets::i18n::tf("{} of {}", &[&size_label(done), &size_label(total)])
     } else if done > 0 {
         size_label(done)
     } else {
-        "Starting…".to_owned()
+        widgets::i18n::t("Starting…")
     };
     let rate = rate_text(key, done, total);
     let lines = v_flex()
@@ -375,8 +380,8 @@ pub fn transfer(
                     .icon(IconName::Close)
                     .ghost()
                     .xsmall()
-                    .tooltip("Cancel the download")
-                    .accessibility_label("Cancel the download")
+                    .tooltip(widgets::i18n::t("Cancel the download"))
+                    .accessibility_label(widgets::i18n::t("Cancel the download"))
                     .on_click(move |_, window, cx| cancel(window, cx)),
             )
         })
@@ -408,7 +413,7 @@ pub fn ask_to_download(
 ) {
     let label = download_label(details.size);
     ask(
-        format!("Download {name}?"),
+        widgets::i18n::tf("Download {}?", &[&name]),
         label,
         details,
         start,
@@ -428,7 +433,7 @@ pub fn ask_to_download_and_run(
 ) {
     let label = download_and_run_label(details.size);
     ask(
-        format!("Download and run {name}?"),
+        widgets::i18n::tf("Download and run {}?", &[&name]),
         label,
         details,
         start,
@@ -475,7 +480,7 @@ fn open(
                         Button::new("download-cancel")
                             .form_other(cx)
                             .icon(IconName::Close)
-                            .label("Cancel")
+                            .label(widgets::i18n::t("Cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(

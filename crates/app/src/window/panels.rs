@@ -171,7 +171,10 @@ impl MainWindow {
                 let off = hosts.is_turned_off(&host);
                 let (Some(ssh), Some(pi), false) = (hosts.ssh(&host), hosts.pi_command(&host), off)
                 else {
-                    window.push_notification("This session's SSH connection is turned off.", cx);
+                    window.push_notification(
+                        widgets::i18n::t("This session's SSH connection is turned off."),
+                        cx,
+                    );
                     return;
                 };
                 let label = hosts.label(&host);
@@ -276,7 +279,9 @@ impl MainWindow {
         };
         if remote {
             window.push_notification(
-                Notification::info("Open this host's other sessions from the sidebar."),
+                Notification::info(widgets::i18n::t(
+                    "Open this host's other sessions from the sidebar.",
+                )),
                 cx,
             );
             return;
@@ -290,7 +295,10 @@ impl MainWindow {
             .take(50)
             .collect();
         if sessions.is_empty() {
-            window.push_notification(Notification::info("No earlier sessions here."), cx);
+            window.push_notification(
+                Notification::info(widgets::i18n::t("No earlier sessions here.")),
+                cx,
+            );
             return;
         }
         let now = std::time::SystemTime::now();
@@ -303,7 +311,7 @@ impl MainWindow {
             .collect();
         let view = cx.weak_entity();
         crate::chat::extension_ui::dialogs::open_picker(
-            "Open an earlier session",
+            &widgets::i18n::t("Open an earlier session"),
             items,
             move |index, window, cx| {
                 let _ = view.update(cx, |this, cx| {

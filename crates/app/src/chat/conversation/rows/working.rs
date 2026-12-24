@@ -15,16 +15,16 @@ pub(super) fn render_thinking(
         let elapsed = thinking.started_at.map(|start| start.elapsed());
         match elapsed {
             Some(elapsed) if elapsed.as_secs() > 0 => {
-                format!("Thinking… {}", format_duration(elapsed))
+                widgets::i18n::tf("Thinking… {}", &[&format_duration(elapsed)])
             }
-            _ => "Thinking…".to_owned(),
+            _ => widgets::i18n::t("Thinking…"),
         }
     } else if thinking.redacted {
-        "Thinking (redacted)".to_owned()
+        widgets::i18n::t("Thinking (redacted)")
     } else if let Some(duration) = thinking.duration {
-        format!("Thought for {}", format_duration(duration))
+        widgets::i18n::tf("Thought for {}", &[&format_duration(duration)])
     } else {
-        "Thought".to_owned()
+        widgets::i18n::t("Thought")
     };
     let color = if thinking.done {
         cx.muted
@@ -100,9 +100,9 @@ pub(super) fn render_working_text(
         ToolStatus::Running
     };
     let title = match (remark, text.done) {
-        (true, true) => "Noted",
-        (false, true) => "Wrote a draft",
-        (_, false) => "Writing…",
+        (true, true) => widgets::i18n::t("Noted"),
+        (false, true) => widgets::i18n::t("Wrote a draft"),
+        (_, false) => widgets::i18n::t("Writing…"),
     };
     let expanded = cx.chat.is_expanded(key, false);
     activity_row(key, ToolKind::Write, status, title.into(), words, cx)
@@ -210,21 +210,32 @@ pub(super) fn render_working(
     cx: &RowContext<'_>,
 ) -> AnyElement {
     let (label, since): (String, Option<Instant>) = match status {
-        RunStatus::Working { since } => (format!("{}…", doing.unwrap_or("Working")), Some(*since)),
-        RunStatus::Compacting => ("Compacting conversation…".to_owned(), None),
+        RunStatus::Working { since } => (
+            format!(
+                "{}…",
+                doing.map_or_else(|| widgets::i18n::t("Working"), str::to_owned)
+            ),
+            Some(*since),
+        ),
+        RunStatus::Compacting => (widgets::i18n::t("Compacting conversation…"), None),
         RunStatus::Retrying {
             attempt,
             max_attempts,
             ..
         } => (
-            format!("Retrying (attempt {attempt}/{max_attempts})…"),
+            widgets::i18n::tf(
+                "Retrying (attempt {}/{})…",
+                &[&attempt.to_string(), &max_attempts.to_string()],
+            ),
             None,
         ),
-        RunStatus::Idle => ("Working…".to_owned(), None),
+        RunStatus::Idle => (widgets::i18n::t("Working…"), None),
     };
     let hint = match status {
-        RunStatus::Compacting => Some("esc to cancel".to_owned()),
-        _ => since.map(|since| format!("{} · esc to interrupt", format_duration(since.elapsed()))),
+        RunStatus::Compacting => Some(widgets::i18n::t("esc to cancel")),
+        _ => since.map(|since| {
+            widgets::i18n::tf("{} · esc to interrupt", &[&format_duration(since.elapsed())])
+        }),
     };
     let style = working_style(cx);
     h_flex()

@@ -19,6 +19,7 @@ sum_tree = { package = "gpui-pre-sum-tree", version = "=0.3.14" }
 # gpui-kit locks.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "png", "tiff"] }
 smallvec = "1.16.6"
+sys-locale = "0.3"
 
 [features]
 # dialog::testing: driving dialogs in the app's tests.

@@ -154,4 +154,5 @@ incremental = true
 gpui-base = { path = "vendor/gpui-base" }
 gpui-component = { path = "vendor/gpui-component" }
 gpui-pre-macos = { path = "vendor/gpui-pre-macos" }
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 gpui-pre-apple = { path = "vendor/gpui-pre-apple" }

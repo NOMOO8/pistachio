@@ -315,7 +315,7 @@ impl ImageViewer {
             .get(self.current)
             .and_then(|picture| picture.name.clone())
             .map_or_else(
-                || "Picture".to_owned(),
+                || widgets::i18n::t("Picture"),
                 |name| {
                     std::path::Path::new(&name)
                         .file_stem()
@@ -344,7 +344,7 @@ impl ImageViewer {
             })
         };
         let Some(bytes) = bytes else {
-            self.note = Some(Err("This picture can't be saved.".into()));
+            self.note = Some(Err(widgets::i18n::t("This picture can't be saved.")));
             cx.notify();
             return;
         };
@@ -359,7 +359,7 @@ impl ImageViewer {
             };
             let written = std::fs::write(&path, &bytes)
                 .map(|()| path.display().to_string())
-                .map_err(|error| format!("Could not save it: {error}"));
+                .map_err(|error| widgets::i18n::tf("Could not save it: {}", &[&error.to_string()]));
             let _ = this.update(cx, |this, cx| {
                 this.note = Some(written);
                 cx.notify();
@@ -458,7 +458,7 @@ impl ImageViewer {
             .pictures
             .get(self.current)
             .and_then(|picture| picture.name.clone())
-            .unwrap_or_else(|| "Picture".to_owned());
+            .unwrap_or_else(|| widgets::i18n::t("Picture"));
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // pixel counts
         let dimensions = self
             .shown
@@ -516,7 +516,7 @@ impl ImageViewer {
                     .small()
                     .w(px(56.))
                     .label(format!("{:.0}%", scale * 100.))
-                    .tooltip("Fit in the window (⌘ 0)")
+                    .tooltip(widgets::i18n::t("Fit in the window (⌘ 0)"))
                     .disabled(!editable)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.fit();
@@ -533,7 +533,7 @@ impl ImageViewer {
                     .quiet(cx)
                     .small()
                     .label("1:1")
-                    .tooltip("Actual size (1)")
+                    .tooltip(widgets::i18n::t("Actual size (1)"))
                     .disabled(!editable)
                     .on_click(cx.listener(|this, _, _, cx| this.zoom_to(1., None, cx))),
             )
@@ -584,11 +584,11 @@ impl ImageViewer {
                     .small()
                     .outline()
                     .icon(AppIcon::Download)
-                    .label("Save to…")
+                    .label(widgets::i18n::t("Save to…"))
                     .tooltip(if changed {
-                        "Save the picture as shown"
+                        widgets::i18n::t("Save the picture as shown")
                     } else {
-                        "Save a copy of the picture"
+                        widgets::i18n::t("Save a copy of the picture")
                     })
                     .disabled(!editable)
                     .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
@@ -657,7 +657,7 @@ impl ImageViewer {
                     .justify_center()
                     .text_sm()
                     .text_color(muted)
-                    .child("This picture can't be shown")
+                    .child(widgets::i18n::t("This picture can't be shown"))
                     .into_any_element(),
             })
             .when_some(self.selection, |this, selection| {
@@ -674,12 +674,15 @@ impl ImageViewer {
                 )
             })
             .when(self.cropping && self.selection.is_none(), |this| {
-                this.child(hint("Drag over the part of the picture to keep", cx))
+                this.child(hint(
+                    &widgets::i18n::t("Drag over the part of the picture to keep"),
+                    cx,
+                ))
             })
             .when_some(self.note.clone(), |this, note| {
                 this.child(hint(
                     &match note {
-                        Ok(path) => format!("Saved to {path}"),
+                        Ok(path) => widgets::i18n::tf("Saved to {}", &[&path]),
                         Err(error) => error,
                     },
                     cx,

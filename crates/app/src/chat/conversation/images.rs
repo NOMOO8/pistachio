@@ -122,7 +122,8 @@ pub fn thumbnails(
             .cursor_pointer()
             .hover(|style| style.border_color(muted))
             .tooltip(|window, cx| {
-                component::tooltip::Tooltip::new("View full size").build(window, cx)
+                component::tooltip::Tooltip::new(widgets::i18n::t("View full size"))
+                    .build(window, cx)
             })
             .on_click(move |_, window, cx| open_viewer(all.clone(), index, window, cx));
         let marker = images[index]

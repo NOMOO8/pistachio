@@ -127,7 +127,7 @@ fn state(cx: &App) -> State {
 fn local_state(server: &SearchServer) -> State {
     let state = |light, text: String, actions: &[Action]| State {
         light,
-        title: "SearXNG on this computer".into(),
+        title: widgets::i18n::t("SearXNG on this computer"),
         text,
         progress: None,
         actions: actions.to_vec(),
@@ -135,8 +135,10 @@ fn local_state(server: &SearchServer) -> State {
     if server.is_downloading() {
         let progress = server.progress();
         let text = progress.map_or_else(
-            || "Downloading…".into(),
-            |progress| format!("Downloading {}…", progress.stage.label()),
+            || widgets::i18n::t("Downloading…"),
+            |progress| {
+                widgets::i18n::tf("Downloading {}…", &[&progress.stage.label()])
+            },
         );
         return State {
             progress: Some(progress.map_or((0, 0), |progress| (progress.done, progress.total))),
@@ -145,7 +147,9 @@ fn local_state(server: &SearchServer) -> State {
         };
     }
     if server.installed() == Installed::No {
-        let text = server.error().unwrap_or("Not downloaded yet").to_owned();
+        let text = server
+            .error()
+            .map_or_else(|| widgets::i18n::t("Not downloaded yet"), str::to_owned);
         return state(Light::Off, text, &[Action::RunHere, Action::ChangeAddress]);
     }
     let update = (server.installed() == Installed::Outdated).then_some(Action::Update);
@@ -163,25 +167,27 @@ fn local_state(server: &SearchServer) -> State {
     match server.running() {
         Running::Here(here) => state(
             Light::On,
-            format!(
+            widgets::i18n::tf(
                 "Running on port {} · only this computer can reach it",
-                here.port()
+                &[&here.port().to_string().as_str()],
             ),
             &installed(Action::Stop),
         ),
         // It is the other one's to stop, and its files are in use.
         Running::Elsewhere => state(
             Light::On,
-            "Running, started by another Pistachio".into(),
+            widgets::i18n::t("Running, started by another Pistachio"),
             &[Action::ChangeAddress],
         ),
-        Running::Starting => state(Light::Busy, "Starting…".into(), &[]),
+        Running::Starting => state(Light::Busy, widgets::i18n::t("Starting…"), &[]),
         Running::No => state(
             Light::Off,
             server
                 .error()
-                .unwrap_or("Stopped · starts when a chat searches the web")
-                .to_owned(),
+                .map_or_else(
+                    || widgets::i18n::t("Stopped · starts when a chat searches the web"),
+                    str::to_owned,
+                ),
             &installed(Action::Start),
         ),
     }
@@ -189,8 +195,8 @@ fn local_state(server: &SearchServer) -> State {
 
 fn address_state(url: &str, probed: Option<Probe>) -> State {
     let (light, text) = match probed {
-        None => (Light::Busy, "Checking…".to_owned()),
-        Some(Probe::Ready) => (Light::On, "Ready to search".to_owned()),
+        None => (Light::Busy, widgets::i18n::t("Checking…")),
+        Some(Probe::Ready) => (Light::On, widgets::i18n::t("Ready to search")),
         Some(problem) => (Light::Off, problem_text(url, problem)),
     };
     let text = if light == Light::Off && catalog::platform().is_some() {
@@ -201,7 +207,7 @@ fn address_state(url: &str, probed: Option<Probe>) -> State {
     let here = catalog::platform().map(|_| Action::RunHere);
     State {
         light,
-        title: format!("SearXNG at {url}"),
+        title: widgets::i18n::tf("SearXNG at {}", &[&url]),
         text,
         progress: None,
         actions: [Some(Action::CheckAgain), Some(Action::ChangeAddress), here]
@@ -214,14 +220,16 @@ fn address_state(url: &str, probed: Option<Probe>) -> State {
 fn problem_text(url: &str, probe: Probe) -> String {
     match probe {
         Probe::Ready => String::new(),
-        Probe::NoJson => format!(
-            "SearXNG at {url} refuses the json format: add it to search.formats in its \
-             settings.yml."
+        Probe::NoJson => widgets::i18n::tf(
+            "SearXNG at {} refuses the json format: add it to search.formats in its \
+             settings.yml.",
+            &[&url],
         ),
-        Probe::Unexpected(status) => {
-            format!("What answers at {url} is not a SearXNG that can be used (HTTP {status}).")
-        }
-        Probe::Nothing => format!("Nothing answers at {url}."),
+        Probe::Unexpected(status) => widgets::i18n::tf(
+            "What answers at {} is not a SearXNG that can be used (HTTP {}).",
+            &[&url, &status.to_string().as_str()],
+        ),
+        Probe::Nothing => widgets::i18n::tf("Nothing answers at {}.", &[&url]),
     }
 }
 
@@ -342,7 +350,7 @@ pub fn open_setup(window: &mut Window, cx: &mut App) {
     crate::app::online::refresh(cx);
     open_form_dialog(None, window, cx, move |dialog, _, cx| {
         dialog
-            .title("Download SearXNG?")
+            .title(widgets::i18n::t("Download SearXNG?"))
             .w(px(540.))
             .on_cancel(|_, _, cx| {
                 go_back_to_previous_service(cx);
@@ -358,7 +366,7 @@ pub fn open_setup(window: &mut Window, cx: &mut App) {
                             .quiet(cx)
                             .h(px(30.))
                             .icon(AppIcon::Link)
-                            .label("Use another address…")
+                            .label(widgets::i18n::t("Use another address…"))
                             .on_click(|_, window, cx| {
                                 go_back_to_previous_service(cx);
                                 window.close_dialog(cx);
@@ -372,7 +380,10 @@ pub fn open_setup(window: &mut Window, cx: &mut App) {
                             Button::new("searxng-setup-run")
                                 .form_action(cx)
                                 .icon(AppIcon::Download)
-                                .label(format!("{} and run", download_label(details.size))),
+                                .label(widgets::i18n::tf(
+                                    "{} and run",
+                                    &[&download_label(details.size).as_str()],
+                                )),
                             cx,
                         )
                         .on_click(|_, window, cx| {
@@ -390,7 +401,7 @@ fn cancel_button(id: &'static str, cx: &App) -> Button {
     Button::new(id)
         .form_other(cx)
         .icon(IconName::Close)
-        .label("Cancel")
+        .label(widgets::i18n::t("Cancel"))
         .on_click(|_, window, cx| {
             go_back_to_previous_service(cx);
             window.close_dialog(cx);
@@ -411,36 +422,37 @@ fn setup_details(problem: &str) -> Details {
                 link: None,
                 icon: AppIcon::Globe.into(),
                 name: "SearXNG".into(),
-                note: "The search engine".into(),
+                note: widgets::i18n::t("The search engine"),
                 size: catalog::SEARXNG_SIZE,
             },
             Part {
                 link: None,
                 icon: AppIcon::CodeXml.into(),
                 name: format!("Python {}", catalog::PYTHON_VERSION),
-                note: "A private copy; your own Python is not touched".into(),
+                note: widgets::i18n::t("A private copy; your own Python is not touched"),
                 size: size(|platform| platform.python.python_size),
             },
             Part {
                 link: None,
                 icon: AppIcon::Package.into(),
                 name: format!("{} Python packages", catalog::package_count()),
-                note: "What SearXNG is built on".into(),
+                note: widgets::i18n::t("What SearXNG is built on"),
                 size: size(|platform| platform.packages_size),
             },
             Part {
                 link: None,
                 icon: AppIcon::Wrench.into(),
                 name: format!("uv {}", catalog::UV_VERSION),
-                note: "Installs the rest, and is deleted afterwards".into(),
+                note: widgets::i18n::t("Installs the rest, and is deleted afterwards"),
                 size: size(|platform| platform.python.uv_size),
             },
         ],
         size: size(catalog::Platform::download_size),
         disk_size: DISK_SIZE,
-        note: "It goes into Pistachio's own folder, only this computer can reach it, and you can \
-               remove it at any time. License: AGPL-3.0."
-            .into(),
+        note: widgets::i18n::t(
+            "It goes into Pistachio's own folder, only this computer can reach it, and you can \
+             remove it at any time. License: AGPL-3.0.",
+        ),
     }
 }
 
@@ -457,7 +469,7 @@ pub(super) fn open_address_dialog(window: &mut Window, cx: &mut App) {
     open_form_dialog(Some(focus), window, cx, move |dialog, _, cx| {
         let submit = submit.clone();
         dialog
-            .title("SearXNG address")
+            .title(widgets::i18n::t("SearXNG address"))
             .w(px(460.))
             .on_cancel(|_, _, cx| {
                 go_back_to_previous_service(cx);
@@ -468,7 +480,9 @@ pub(super) fn open_address_dialog(window: &mut Window, cx: &mut App) {
                     div()
                         .text_xs()
                         .text_color(cx.theme().muted_foreground)
-                        .child("Its settings.yml must allow the json format."),
+                        .child(widgets::i18n::t(
+                            "Its settings.yml must allow the json format.",
+                        )),
                 ),
             )
             .footer(
@@ -481,7 +495,7 @@ pub(super) fn open_address_dialog(window: &mut Window, cx: &mut App) {
                         Button::new("searxng-address-use")
                             .form_action(cx)
                             .icon(IconName::Check)
-                            .label("Use this address")
+                            .label(widgets::i18n::t("Use this address"))
                             .on_click(move |_, window, cx| submit(window, cx)),
                     ),
             )
@@ -514,15 +528,16 @@ fn use_address(address: &str, cx: &mut App) -> bool {
 fn confirm_remove(window: &mut Window, cx: &mut App) {
     open_form_dialog(None, window, cx, move |dialog, _, cx| {
         dialog
-            .title("Remove SearXNG?")
+            .title(widgets::i18n::t("Remove SearXNG?"))
             .w(px(420.))
             .child(
                 div()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!(
+                    .child(widgets::i18n::tf(
                         "It stops, and everything that was downloaded for it is deleted (about \
-                         {DISK_SIZE}). Chats search with DuckDuckGo instead."
+                         {}). Chats search with DuckDuckGo instead.",
+                        &[&DISK_SIZE.to_string().as_str()],
                     )),
             )
             .footer(
@@ -535,7 +550,7 @@ fn confirm_remove(window: &mut Window, cx: &mut App) {
                         Button::new("searxng-remove")
                             .form_danger(cx)
                             .icon(AppIcon::Trash)
-                            .label("Remove")
+                            .label(widgets::i18n::t("Remove"))
                             .on_click(|_, window, cx| {
                                 window.close_dialog(cx);
                                 remove(cx);

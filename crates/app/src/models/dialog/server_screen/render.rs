@@ -20,10 +20,10 @@ impl ModelsDialog {
                         .quiet(cx)
                         .small()
                         .icon(Icon::from(AppIcon::Download).text_color(accent))
-                        .label("Deploy new model")
-                        .tooltip(format!(
+                        .label(widgets::i18n::t("Deploy new model"))
+                        .tooltip(widgets::i18n::tf(
                             "Suggests models for {} and runs one there",
-                            device.label
+                            &[&device.label.as_str()],
                         ))
                         .disabled(self.saving)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -33,8 +33,12 @@ impl ModelsDialog {
             });
         let needs_key = matches!(screen.state, State::NeedsKey { .. });
         let problem = match &screen.state {
-            State::NeedsKey { refused: false } => Some("This server wants an API key.".into()),
-            State::NeedsKey { refused: true } => Some("The server did not accept this key.".into()),
+            State::NeedsKey { refused: false } => {
+                Some(widgets::i18n::t("This server wants an API key.").into())
+            }
+            State::NeedsKey { refused: true } => {
+                Some(widgets::i18n::t("The server did not accept this key.").into())
+            }
             State::NoList(message) => Some(SharedString::from(format!(
                 "It does not say which models it has. {message} If they are there all the same, \
                  add them by their ID."
@@ -69,7 +73,7 @@ impl ModelsDialog {
                                 .quiet(cx)
                                 .xsmall()
                                 .icon(IconName::RefreshCw)
-                                .label("Try again")
+                                .label(widgets::i18n::t("Try again"))
                                 .on_click(cx.listener(|this, _, _, cx| this.connect_again(cx))),
                         ),
                     )
@@ -78,15 +82,15 @@ impl ModelsDialog {
         let (added, removed) = screen.changes();
         let any = screen.rows.iter().any(|row| row.ticked);
         let action = if self.checking_thinking {
-            "Checking thinking…".to_owned()
+            widgets::i18n::t("Checking thinking…")
         } else if self.saving {
-            "Saving…".to_owned()
+            widgets::i18n::t("Saving…")
         } else if screen.existing.is_some() && (added == 0 || removed > 0) {
-            "Save".to_owned()
+            widgets::i18n::t("Save")
         } else if added == 0 {
-            "Add models".to_owned()
+            widgets::i18n::t("Add models")
         } else {
-            format!("Add {}", count(added, "model"))
+            widgets::i18n::tf("Add {}", &[&count(added,  "model").as_str()])
         };
         let running = screen.rows.iter().any(|row| row.trial == Trial::Running);
         let can_try = any && !matches!(screen.state, State::NoAddress | State::Connecting);
@@ -106,7 +110,7 @@ impl ModelsDialog {
                                     Button::new("get-key")
                                         .quiet(cx)
                                         .icon(IconName::ExternalLink)
-                                        .label("Get a key")
+                                        .label(widgets::i18n::t("Get a key"))
                                         .tooltip(url)
                                         .on_click(move |_, _, cx| cx.open_url(url)),
                                 ),
@@ -115,7 +119,7 @@ impl ModelsDialog {
                         .child(
                             div().flex_none().debug_selector(|| "use-key".into()).child(
                                 Button::new("use-key")
-                                    .label("Connect")
+                                    .label(widgets::i18n::t("Connect"))
                                     .on_click(cx.listener(|this, _, _, cx| this.connect_again(cx))),
                             ),
                         ),
@@ -142,7 +146,7 @@ impl ModelsDialog {
                                     })
                                     .text_color(muted),
                                 )
-                                .label("Connection")
+                                .label(widgets::i18n::t("Connection"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if let Screen::Server(screen) = &mut this.screen {
                                         screen.options = !screen.options;
@@ -159,9 +163,15 @@ impl ModelsDialog {
                                 this.child(
                                     div().debug_selector(|| "try-models".into()).child(
                                         Button::new("try-models")
-                                            .label(if running { "Testing…" } else { "Test" })
+                                            .label(if running {
+                                                widgets::i18n::t("Testing…")
+                                            } else {
+                                                widgets::i18n::t("Test")
+                                            })
                                             .disabled(running)
-                                            .tooltip("Has the ticked models answer a short message")
+                                            .tooltip(widgets::i18n::t(
+                                                "Has the ticked models answer a short message",
+                                            ))
                                             .on_click(
                                                 cx.listener(|this, _, _, cx| this.try_models(cx)),
                                             ),
@@ -201,17 +211,17 @@ impl ModelsDialog {
             &text(&screen.base_url, cx),
         );
         let none = match screen.state {
-            State::Connecting => "Asking the server for its models…",
-            _ if !search.is_empty() => "No model has that in its name.",
-            _ if limited => LIMITED_KEY,
-            State::Online => "The server has no models yet.",
-            _ => "No models yet.",
+            State::Connecting => widgets::i18n::t("Asking the server for its models…"),
+            _ if !search.is_empty() => widgets::i18n::t("No model has that in its name."),
+            _ if limited => widgets::i18n::t(&(LIMITED_KEY)),
+            State::Online => widgets::i18n::t("The server has no models yet."),
+            _ => widgets::i18n::t("No models yet."),
         };
         let note = match screen.kind {
-            _ if limited && !matching.is_empty() => Some(LIMITED_KEY),
-            Kind::Ollama => {
-                Some("Ollama may use less: the context length in its own settings decides.")
-            }
+            _ if limited && !matching.is_empty() => Some(widgets::i18n::t(&(LIMITED_KEY))),
+            Kind::Ollama => Some(widgets::i18n::t(
+                "Ollama may use less: the context length in its own settings decides.",
+            )),
             _ => None,
         };
         v_flex()
@@ -251,7 +261,13 @@ impl ModelsDialog {
                         this.child(
                             div()
                                 .p_3()
-                                .child(label(format!("{more} more. Search to find them."), cx)),
+                                .child(label(
+                                    widgets::i18n::tf(
+                                        "{} more. Search to find them.",
+                                        &[&more.to_string().as_str()],
+                                    ),
+                                    cx,
+                                )),
                         )
                     }),
             )
@@ -271,8 +287,10 @@ impl ModelsDialog {
                             .child(
                                 Button::new("add-by-id")
                                     .small()
-                                    .label("Add by ID")
-                                    .tooltip("For a model that is not in the list")
+                                    .label(widgets::i18n::t("Add by ID"))
+                                    .tooltip(widgets::i18n::t(
+                                        "For a model that is not in the list",
+                                    ))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.add_by_id(window, cx);
                                     })),
@@ -291,7 +309,7 @@ impl ModelsDialog {
             .map_or_else(
                 || {
                     if screen.api.is_empty() {
-                        "pi's own".to_owned()
+                        widgets::i18n::t("pi's own")
                     } else {
                         screen.api.clone()
                     }
@@ -338,10 +356,9 @@ impl ModelsDialog {
             h_flex()
                 .gap_2()
                 .when(screen.removing, |this| {
-                    this.child(div().text_xs().child(format!(
+                    this.child(div().text_xs().child(widgets::i18n::tf(
                         "Remove {} and {} from pi?",
-                        existing.label(),
-                        count(models, "model")
+                        &[&existing.label(), &count(models,  "model").as_str()],
                     )))
                 })
                 .child(
@@ -349,9 +366,9 @@ impl ModelsDialog {
                         Button::new("remove-server")
                             .form_danger(cx)
                             .label(if screen.removing {
-                                "Remove"
+                                widgets::i18n::t("Remove")
                             } else {
-                                "Remove connection…"
+                                widgets::i18n::t("Remove connection…")
                             })
                             .disabled(self.saving)
                             .on_click(cx.listener(|this, _, _, cx| this.remove_server(cx))),
@@ -361,7 +378,7 @@ impl ModelsDialog {
                     this.child(
                         Button::new("keep-server")
                             .form_other(cx)
-                            .label("Keep")
+                            .label(widgets::i18n::t("Keep"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Screen::Server(screen) = &mut this.screen {
                                     screen.removing = false;
@@ -396,7 +413,7 @@ impl ModelsDialog {
                 this.child(
                     v_flex()
                         .gap_1()
-                        .child(label("API key", cx))
+                        .child(label(widgets::i18n::t("API key"), cx))
                         .child(Input::new(&screen.key).mask_toggle().aria_label("API key")),
                 )
             })
@@ -414,23 +431,23 @@ fn render_state(screen: &ServerScreen, cx: &App) -> AnyElement {
         .filter(|device| device.host.is_some());
     let (color, text): (Hsla, SharedString) = match (&screen.reach, &screen.state) {
         // A device one deploys on is as its SSH connection is; each model has its own light.
-        (None, _) if device.is_some() => (muted, "Checking the device…".into()),
-        (Some(Ok(())), _) => (palette.success, "Device online".into()),
-        (Some(Err(_)), _) => (palette.error, "Device offline".into()),
+        (None, _) if device.is_some() => (muted, widgets::i18n::t("Checking the device…").into()),
+        (Some(Ok(())), _) => (palette.success, widgets::i18n::t("Device online").into()),
+        (Some(Err(_)), _) => (palette.error, widgets::i18n::t("Device offline").into()),
         (None, state) => match state {
             State::NoAddress => return div().into_any_element(),
-            State::Connecting => (muted, "Connecting…".into()),
+            State::Connecting => (muted, widgets::i18n::t("Connecting…").into()),
             State::Online => (
                 palette.success,
                 match screen.kind.label() {
-                    Some(kind) => format!("Connected · {kind}").into(),
-                    None => "Connected".into(),
+                    Some(kind) => widgets::i18n::tf("Connected · {}", &[&kind]).into(),
+                    None => widgets::i18n::t("Connected").into(),
                 },
             ),
-            State::Elsewhere => (palette.success, "Connected".into()),
-            State::NeedsKey { .. } => (palette.warning, "Needs a key".into()),
-            State::NoList(_) => (palette.warning, "Answers".into()),
-            State::Offline(_) => (palette.error, "Offline".into()),
+            State::Elsewhere => (palette.success, widgets::i18n::t("Connected").into()),
+            State::NeedsKey { .. } => (palette.warning, widgets::i18n::t("Needs a key").into()),
+            State::NoList(_) => (palette.warning, widgets::i18n::t("Answers").into()),
+            State::Offline(_) => (palette.error, widgets::i18n::t("Offline").into()),
         },
     };
     h_flex()
@@ -452,15 +469,15 @@ fn render_row(ix: usize, screen: &ServerScreen, cx: &mut Context<ModelsDialog>) 
         facts.push(row.spec.id.clone());
     }
     if let Some(context) = row.spec.context_window {
-        facts.push(format!("{} context", grouped(context)));
+        facts.push(widgets::i18n::tf("{} context", &[&grouped(context).as_str()]));
     }
     if row.not_chat {
-        facts.push("not for conversations".to_owned());
+        facts.push(widgets::i18n::t("not for conversations"));
     }
     if let Some(url) = &row.base_url {
         facts.push(server::short_address(url).to_owned());
     } else if row.saved && !row.offered && matches!(screen.state, State::Online) {
-        facts.push("the server does not list it".to_owned());
+        facts.push(widgets::i18n::t("the server does not list it"));
     }
     let badge = |text: &'static str| {
         div()
@@ -475,13 +492,16 @@ fn render_row(ix: usize, screen: &ServerScreen, cx: &mut Context<ModelsDialog>) 
     let change = if row.ticked == row.saved {
         None
     } else if row.ticked {
-        Some(("New", palette.success))
+        Some((widgets::i18n::t("New"), palette.success))
     } else {
-        Some(("Will be removed", palette.error))
+        Some((widgets::i18n::t("Will be removed"), palette.error))
     };
     let trial = match &row.trial {
         Trial::None => None,
-        Trial::Running => Some((muted, SharedString::from("Waiting for an answer…"))),
+        Trial::Running => Some((
+            muted,
+            SharedString::from(widgets::i18n::t("Waiting for an answer…")),
+        )),
         Trial::Worked(time) => Some((
             palette.success,
             format!("Works: it answered in {:.1} s", time.as_secs_f32()).into(),
@@ -511,9 +531,12 @@ fn render_row(ix: usize, screen: &ServerScreen, cx: &mut Context<ModelsDialog>) 
         });
     let server_light = screen.lights(cx).then(|| {
         let (color, tip) = match screen.answering.get(&screen.url_of(row, cx)) {
-            Some(true) => (palette.success, "Its server answers"),
-            Some(false) => (palette.error, "Its server does not answer"),
-            None => (muted, "Asking its server…"),
+            Some(true) => (palette.success, widgets::i18n::t("Its server answers")),
+            Some(false) => (
+                palette.error,
+                widgets::i18n::t("Its server does not answer"),
+            ),
+            None => (muted, widgets::i18n::t("Asking its server…")),
         };
         div()
             .id(("model-light", ix))
@@ -592,7 +615,9 @@ fn render_row(ix: usize, screen: &ServerScreen, cx: &mut Context<ModelsDialog>) 
                                     .text_color(muted),
                                 )
                                 .accessibility_label(format!("Details of {id}"))
-                                .tooltip("Name, context and what it can do")
+                                .tooltip(widgets::i18n::t(
+                                    "Name, context and what it can do",
+                                ))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.toggle_open(ix, window, cx);
                                 })),
@@ -617,11 +642,11 @@ fn render_delete(
 ) -> Div {
     let (asked, busy) = (deleting.is_some(), deleting == Some(true));
     let action: SharedString = if busy {
-        "Deleting…".into()
+        widgets::i18n::t("Deleting…").into()
     } else if asked {
-        "Delete".into()
+        widgets::i18n::t("Delete").into()
     } else {
-        format!("Delete from {place}…").into()
+        widgets::i18n::tf("Delete from {}…", &[&place]).into()
     };
     h_flex()
         .w_full()
@@ -629,8 +654,9 @@ fn render_delete(
         .gap_2()
         .justify_center()
         .when(asked, |this| {
-            this.child(div().min_w_0().text_xs().child(format!(
-                "Stop it, delete its files on {place} and remove it here?"
+            this.child(div().min_w_0().text_xs().child(widgets::i18n::tf(
+                "Stop it, delete its files on {} and remove it here?",
+                &[&place],
             )))
         })
         .child(
@@ -641,8 +667,9 @@ fn render_delete(
                         .form_danger(cx)
                         .label(action)
                         .disabled(busy)
-                        .tooltip(format!(
-                            "Stops it and deletes its model and engine on {place}"
+                        .tooltip(widgets::i18n::tf(
+                            "Stops it and deletes its model and engine on {}",
+                            &[&place],
                         ))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.delete_deployed(ix, window, cx);
@@ -653,7 +680,7 @@ fn render_delete(
             this.child(
                 Button::new(("keep-deployed", ix))
                     .form_other(cx)
-                    .label("Keep")
+                    .label(widgets::i18n::t("Keep"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Screen::Server(screen) = &mut this.screen {
                             screen.deleting = None;
@@ -721,7 +748,7 @@ fn render_fields(
                     Checkbox::new(("thinks", ix))
                         .small()
                         .checked(row.spec.reasoning)
-                        .label("Thinks before it answers")
+                        .label(widgets::i18n::t("Thinks before it answers"))
                         .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                             let checked = *checked;
                             this.set_row(ix, |row| row.spec.reasoning = checked, cx);
@@ -731,7 +758,7 @@ fn render_fields(
                     Checkbox::new(("pictures", ix))
                         .small()
                         .checked(row.spec.images)
-                        .label("Sees pictures")
+                        .label(widgets::i18n::t("Sees pictures"))
                         .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                             let checked = *checked;
                             this.set_row(ix, |row| row.spec.images = checked, cx);

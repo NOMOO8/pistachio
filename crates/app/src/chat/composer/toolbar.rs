@@ -23,7 +23,7 @@ impl Composer {
                         .small()
                         .icon(Icon::from(AppIcon::Paperclip))
                         .accessibility_label("Attach files or images")
-                        .tooltip("Attach files or images")
+                        .tooltip(widgets::i18n::t("Attach files or images"))
                         .on_click(cx.listener(|this, _, _, cx| this.pick_attachments(cx))),
                 )
                 .when_some(web_mode, |left, mode| {
@@ -52,9 +52,9 @@ impl Composer {
                         .icon(IconName::Folder)
                         .child(FadingText::new(folder.clone()))
                         .accessibility_label(folder)
-                        .tooltip(format!(
+                        .tooltip(widgets::i18n::tf(
                             "{} (choosing another starts a new session)",
-                            cwd.display()
+                            &[&cwd.display().to_string()],
                         ))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(ComposerEvent::BrowseRemote(host.clone()));
@@ -80,9 +80,15 @@ impl Composer {
                 .child(FadingText::new(folder.clone()))
                 .accessibility_label(folder)
                 .tooltip(if folder_locked {
-                    format!("{} (choosing another starts a new chat)", cwd.display())
+                    widgets::i18n::tf(
+                        "{} (choosing another starts a new chat)",
+                        &[&cwd.display().to_string()],
+                    )
                 } else {
-                    format!("{} (choose another working folder)", cwd.display())
+                    widgets::i18n::tf(
+                        "{} (choose another working folder)",
+                        &[&cwd.display().to_string()],
+                    )
                 })
                 .dropdown_menu_with_anchor(
                     Anchor::BottomLeft,
@@ -111,13 +117,19 @@ impl Composer {
         let button = match current {
             WebMode::Off => button
                 .quiet(cx)
-                .tooltip("Web: off. Choose Search for quick lookups, Deep search for research"),
+                .tooltip(widgets::i18n::t(
+                    "Web: off. Choose Search for quick lookups, Deep search for research",
+                ))
             WebMode::Search => button
-                .label(web_mode_label(current))
-                .tooltip("Search: the model looks things up on the web when needed"),
-            WebMode::Deep => button.label(web_mode_label(current)).tooltip(
-                "Deep search: the model researches thoroughly on the web before reporting back",
-            ),
+                .label(widgets::i18n::t(&(web_mode_label(current))))
+                .tooltip(widgets::i18n::t(
+                    "Search: the model looks things up on the web when needed",
+                )),
+            WebMode::Deep => button
+                .label(widgets::i18n::t(&(web_mode_label(current))))
+                .tooltip(widgets::i18n::t(
+                    "Deep search: the model researches thoroughly on the web before reporting back",
+                )),
         };
         let handle = self.session.clone();
         widgets::marks::mark(
@@ -127,7 +139,7 @@ impl Composer {
                     let handle = handle.clone();
                     menu = menu.item(
                         widgets::marks::menu_item(
-                            web_mode_label(mode),
+                            widgets::i18n::t(&(web_mode_label(mode))),
                             format!("web:{}", mode.as_str()),
                         )
                         .checked(current == mode)
@@ -244,7 +256,7 @@ impl Composer {
                     .small()
                     .icon(Icon::from(AppIcon::Paperclip))
                     .accessibility_label("Attach files")
-                    .tooltip("Attach files"),
+                    .tooltip(widgets::i18n::t("Attach files")),
             )
             .p_0()
             .content(move |_, _, _| List::new(&picker).w(px(460.)).h(px(320.)))
@@ -265,11 +277,11 @@ impl Composer {
                     .map_or_else(|| id.0.clone(), |host| host.label.clone()),
                 Some(hosts.status(id)),
             ),
-            None => ("This computer".to_owned(), None),
+            None => (widgets::i18n::t("This computer"), None),
         };
         let tooltip: SharedString = match &status {
             Some(status) => format!("{label}: {}", crate::hosts::ui::status_text(status)).into(),
-            None => "Runs on this computer".into(),
+            None => widgets::i18n::t("Runs on this computer").into(),
         };
         // Key the menu by hosts and statuses so its dots are never stale.
         let key: Vec<(String, String)> = hosts
@@ -359,10 +371,10 @@ impl Composer {
                     .gap_1()
                     .text_color(color)
                     .child(Icon::from(icon).small())
-                    .when_some(label, |row, label| row.child(label)),
+                    .when_some(label, |row, label| row.child(widgets::i18n::t(&(label)))),
             )
             .accessibility_label(tooltip)
-            .tooltip(tooltip)
+            .tooltip(widgets::i18n::t(&(tooltip)))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, _, cx| {
                 let security = crate::pi::security::security(cx);
                 let toggle = match session {
@@ -377,7 +389,7 @@ impl Composer {
                     let project = project.clone();
                     let security = security.clone();
                     menu = menu
-                        .item(PopupMenuItem::new(label).on_click(move |_, _, cx| {
+                        .item(PopupMenuItem::new(widgets::i18n::t(&(label))).on_click(move |_, _, cx| {
                             let project = project.clone();
                             security.update(cx, |security, cx| match off {
                                 Some(off) => security.set_project_unsandboxed(&project, off, cx),
@@ -387,7 +399,7 @@ impl Composer {
                         .separator();
                 }
                 menu.item(
-                    PopupMenuItem::new("Sandboxing & Security settings…").on_click(
+                    PopupMenuItem::new(widgets::i18n::t("Sandboxing & Security settings…")).on_click(
                         |_, window, cx| {
                             window.dispatch_action(
                                 Box::new(crate::app::actions::OpenSecuritySettings),
@@ -405,23 +417,25 @@ impl Composer {
     pub(super) fn toolbar_layout(&self, left: Div, cx: &mut Context<Self>) -> Div {
         let session = self.session.read(cx);
         let running = session.is_running();
-        let stop_label = session.can_stop().then_some(if running {
-            "Interrupt (esc)"
-        } else if session.is_compacting() {
-            "Cancel compaction (esc)"
-        } else {
-            "Stop the command (esc)"
+        let stop_label = session.can_stop().then(|| {
+            if running {
+                widgets::i18n::t("Interrupt (esc)")
+            } else if session.is_compacting() {
+                widgets::i18n::t("Cancel compaction (esc)")
+            } else {
+                widgets::i18n::t("Stop the command (esc)")
+            }
         });
         let ready = matches!(session.lifecycle(), Lifecycle::Ready | Lifecycle::Starting);
         let has_input =
             !self.input.read(cx).value().trim().is_empty() || !self.attachments.is_empty();
         let reading = self.is_reading();
         let send_label = if reading {
-            "Wait until the attached files are read"
+            widgets::i18n::t("Wait until the attached files are read")
         } else if running {
-            "Steer (enter) · follow-up (alt+enter)"
+            widgets::i18n::t("Steer (enter) · follow-up (alt+enter)")
         } else {
-            "Send (enter)"
+            widgets::i18n::t("Send (enter)")
         };
         let right = h_flex()
             .gap_1()
@@ -436,7 +450,7 @@ impl Composer {
                         .small()
                         .icon(IconName::Square)
                         .rounded(cx.theme().radius_full())
-                        .accessibility_label(label)
+                        .accessibility_label(label.clone())
                         .tooltip(label)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.interrupt(&Interrupt, window, cx);
@@ -448,7 +462,7 @@ impl Composer {
                         .icon(IconName::ArrowUp)
                         .rounded(cx.theme().radius_full())
                         .disabled(!has_input || !ready || reading)
-                        .accessibility_label(send_label)
+                        .accessibility_label(send_label.clone())
                         .tooltip(send_label)
                         .on_click(cx.listener(|this, _, window, cx| this.submit(false, window, cx)))
                 },
@@ -498,7 +512,7 @@ impl Composer {
         let models = session.models().to_vec();
         let current = session.model().map(pi_rpc::protocol::Model::qualified_id);
         let label = session.model().map_or_else(
-            || "Model".to_owned(),
+            || widgets::i18n::t("Model"),
             |model| model.display_name().to_owned(),
         );
         // On a host whose pi could not use this computer's models, say why.
@@ -510,7 +524,7 @@ impl Composer {
                     "No models on the host. This computer's models can't be used there: {error}"
                 )))
             })
-            .unwrap_or_else(|| "No models available yet".into());
+            .unwrap_or_else(|| widgets::i18n::t("No models available yet").into());
         let handle = self.session.clone();
         let composer = cx.weak_entity();
         let host = session.host().cloned();
@@ -524,7 +538,7 @@ impl Composer {
                 // Opening it checks the self-hosted models' servers again.
                 crate::models::lights::check(host.clone(), cx);
                 let composer = composer.clone();
-                let change = PopupMenuItem::new("Add or change models…")
+                let change = PopupMenuItem::new(widgets::i18n::t("Add or change models…"))
                     .icon(IconName::Plus)
                     .on_click(move |_, _, cx| {
                         let _ = composer.update(cx, |_, cx| cx.emit(ComposerEvent::Models));
@@ -600,8 +614,10 @@ impl Composer {
             crate::models::thinking_notes::ThinkingNotes::off_thinks(cx, &model.provider, &model.id)
         });
         let name = move |level: Option<pi_rpc::protocol::ThinkingLevel>| match level {
-            None | Some(pi_rpc::protocol::ThinkingLevel::Off) if off_thinks => "lowest".to_owned(),
-            None => "off".to_owned(),
+            None | Some(pi_rpc::protocol::ThinkingLevel::Off) if off_thinks => {
+                widgets::i18n::t("lowest")
+            }
+            None => widgets::i18n::t("off"),
             Some(level) => level.to_string(),
         };
         let handle = self.session.clone();
@@ -610,7 +626,7 @@ impl Composer {
             .small()
             .icon(Icon::from(AppIcon::Brain))
             .label(name(current))
-            .tooltip("Thinking level (shift+tab)")
+            .tooltip(widgets::i18n::t("Thinking level (shift+tab)"))
             .disabled(!reasoning || levels.len() < 2)
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, _, _| {
                 for level in &levels {
@@ -649,7 +665,7 @@ impl Composer {
                 text.push_str(" · click for breakdown");
                 text.into()
             }
-            None => "Context usage unavailable".into(),
+            None => widgets::i18n::t("Context usage unavailable").into(),
         };
         let colors = palette(cx);
         let color = if percent >= 90.0 {
@@ -714,7 +730,7 @@ fn device_menu(
             String,
             Option<crate::hosts::HostStatus>,
             String,
-        )> = std::iter::once((None, "This computer".to_owned(), None, String::new()))
+        )> = std::iter::once((None, widgets::i18n::t("This computer"), None, String::new()))
             .chain(hosts.read(cx).hosts().iter().map(|host| {
                 let status = hosts.read(cx).status(&host.id);
                 (
@@ -728,7 +744,7 @@ fn device_menu(
         menu = menu
             .min_w(px(240.))
             .max_w(px(FOLDER_MENU_WIDTH))
-            .label("Run on");
+            .label(widgets::i18n::t("Run on"));
         for (id, label, status, detail) in entries {
             let checked = id == current;
             let composer = composer.clone();
@@ -766,14 +782,14 @@ fn device_menu(
         let (add, manage) = (composer.clone(), composer.clone());
         menu.separator()
             .item(
-                PopupMenuItem::new("Add SSH connection…")
+                PopupMenuItem::new(widgets::i18n::t("Add SSH connection…"))
                     .icon(IconName::Plus)
                     .on_click(move |_, _, cx| {
                         let _ = add.update(cx, |_, cx| cx.emit(ComposerEvent::AddHost));
                     }),
             )
             .item(
-                PopupMenuItem::new("Manage SSH connections…")
+                PopupMenuItem::new(widgets::i18n::t("Manage SSH connections…"))
                     .icon(IconName::Settings)
                     .on_click(move |_, _, cx| {
                         let _ = manage.update(cx, |_, cx| cx.emit(ComposerEvent::ManageHosts));
@@ -896,7 +912,7 @@ fn folder_menu(
         menu = menu
             .min_w(px(260.))
             .max_w(px(FOLDER_MENU_WIDTH))
-            .label("Working folder");
+            .label(widgets::i18n::t("Working folder"));
         for folder in folders {
             let (name, parent) = folder_label(&folder, home.as_deref());
             let checked = folder == cwd;
@@ -937,7 +953,7 @@ fn folder_menu(
         let composer = composer.clone();
         menu.separator()
             .item(
-                PopupMenuItem::new("Choose another folder…").on_click(move |_, _, cx| {
+                PopupMenuItem::new(widgets::i18n::t("Choose another folder…")).on_click(move |_, _, cx| {
                     let _ = composer.update(cx, |this, cx| this.pick_folder(cx));
                 }),
             )

@@ -59,12 +59,12 @@ impl ContextSize {
 
     fn message(self) -> String {
         match self {
-            Self::TooSmall => format!(
+            Self::TooSmall => widgets::i18n::tf(
                 "The context must be above {} tokens: pi keeps that many free, so there is no \
                  room for an answer.",
-                grouped(PI_KEEPS_FREE)
+                &[&grouped(PI_KEEPS_FREE).as_str()],
             ),
-            Self::Small => "With a context this small, answers may be cut short.".to_owned(),
+            Self::Small => widgets::i18n::t("With a context this small, answers may be cut short."),
         }
     }
 }
@@ -259,17 +259,16 @@ impl Row {
         let mut spec = self.spec.clone();
         if let Some(fields) = &self.fields {
             spec.name = text(&fields.name, cx);
-            spec.context_window = tokens(&fields.context_window, "The context window", cx)
+            spec.context_window = tokens(&fields.context_window, &widgets::i18n::t("The context window"), cx)
                 .map_err(|error| format!("{}: {error}", spec.id))?;
-            spec.max_tokens = tokens(&fields.max_tokens, "The longest answer", cx)
+            spec.max_tokens = tokens(&fields.max_tokens, &widgets::i18n::t("The longest answer"), cx)
                 .map_err(|error| format!("{}: {error}", spec.id))?;
         }
         // A context the server gave is checked too, though nobody typed it.
         if spec.context_window.and_then(ContextSize::of) == Some(ContextSize::TooSmall) {
-            return Err(format!(
+            return Err(widgets::i18n::tf(
                 "{}: the context must be above {} tokens.",
-                spec.id,
-                grouped(PI_KEEPS_FREE)
+                &[&spec.id.as_str(), &grouped(PI_KEEPS_FREE).as_str()],
             ));
         }
         Ok(spec)
@@ -359,7 +358,7 @@ fn tokens(input: &Entity<InputState>, what: &str, cx: &App) -> Result<Option<u64
         .ok()
         .filter(|number| *number > 0)
         .map(Some)
-        .ok_or_else(|| format!("{what} must be a number of tokens."))
+        .ok_or_else(|| widgets::i18n::tf("{} must be a number of tokens.", &[&what]))
 }
 
 /// models.json as the provider that shows would save it.
@@ -375,17 +374,18 @@ struct ServerText {
 
 impl ServerScreen {
     fn new(window: &mut Window, cx: &mut Context<ModelsDialog>) -> Self {
-        let input = |placeholder: &'static str, window: &mut Window, cx: &mut App| {
+        let input = |placeholder: &str, window: &mut Window, cx: &mut App| {
+            let placeholder = placeholder.to_owned();
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let base_url = input("http://192.168.1.20:8000/v1", window, cx);
         let key = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Paste the key, or $NAME or !command")
+                .placeholder(widgets::i18n::t("Paste the key, or $NAME or !command"))
         });
-        let search = input("Search models", window, cx);
-        let by_id = input("Model ID, as the server names it", window, cx);
+        let search = input(&widgets::i18n::t("Search models"), window, cx);
+        let by_id = input(&widgets::i18n::t("Model ID, as the server names it"), window, cx);
         let mut subscriptions = Vec::new();
         for input in [&base_url, &key] {
             subscriptions.push(cx.subscribe_in(
@@ -418,7 +418,7 @@ impl ServerScreen {
             urls: Vec::new(),
             base_url,
             key,
-            name: input("How it is called (optional)", window, cx),
+            name: input(&widgets::i18n::t("How it is called (optional)"), window, cx),
             id: input("ollama", window, cx),
             search,
             by_id,

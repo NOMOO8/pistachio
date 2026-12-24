@@ -89,6 +89,8 @@ impl TextSize {
 #[allow(clippy::struct_excessive_bools)] // independent on/off settings
 pub struct AppSettings {
     pub theme: ThemeChoice,
+    /// Interface language (Settings → General); defaults to the system language.
+    pub ui_language: widgets::i18n::UiLanguage,
     /// The palette for code (syntax colors only; the rest of the theme is unchanged).
     pub code_colors: widgets::code_colors::CodeColors,
     /// How a working agent is shown (chat and sidebar).
@@ -144,6 +146,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme: ThemeChoice::default(),
+            ui_language: widgets::i18n::UiLanguage::default(),
             code_colors: widgets::code_colors::CodeColors::default(),
             working_indicator: widgets::spinner::IndicatorStyle::default(),
             text_size: TextSize::default(),
@@ -228,6 +231,11 @@ impl AppSettings {
         }
         if before.text_size != after.text_size {
             apply_text_size(cx);
+        }
+        if before.ui_language != after.ui_language {
+            widgets::i18n::apply(after.ui_language);
+            crate::app::actions::reload_menus(cx);
+            cx.refresh_windows();
         }
         if before.pi_program != after.pi_program {
             apply_pi_program(cx);

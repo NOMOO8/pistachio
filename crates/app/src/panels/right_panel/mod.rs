@@ -404,8 +404,8 @@ impl RightPanel {
         // While there are watchers: how many run.
         let watching = match (&self.watchers, self.tab) {
             (Some(state), RightTab::Watchers) => match state.running().count() {
-                0 => Some("None running".to_owned()),
-                n => Some(format!("{n} running")),
+                0 => Some(widgets::i18n::t("None running")),
+                n => Some(widgets::i18n::tf("{} running", &[&n.to_string()])),
             },
             _ => None,
         };
@@ -446,10 +446,10 @@ impl RightPanel {
                                     };
                                     let _ = panel.update(cx, |panel, cx| panel.set_tab(tab, cx));
                                 })
-                                .child(Tab::new().label("Diff"))
-                                .child(Tab::new().label("Files"))
+                                .child(Tab::new().label(widgets::i18n::t("Diff")))
+                                .child(Tab::new().label(widgets::i18n::t("Files")))
                                 .when(has_watchers, |this| {
-                                    this.child(Tab::new().label("Watchers"))
+                                    this.child(Tab::new().label(widgets::i18n::t("Watchers")))
                                 }),
                         ),
                 )
@@ -480,8 +480,8 @@ impl RightPanel {
                                 .quiet(cx)
                                 .small()
                                 .icon(IconName::Minus)
-                                .accessibility_label("Minimize")
-                                .tooltip("Minimize")
+                                .accessibility_label(widgets::i18n::t("Minimize"))
+                                .tooltip(widgets::i18n::t("Minimize"))
                                 .on_click(
                                     cx.listener(|_, _, _, cx| cx.emit(RightPanelEvent::Minimize)),
                                 ),
@@ -492,8 +492,8 @@ impl RightPanel {
                                 .quiet(cx)
                                 .small()
                                 .icon(IconName::RefreshCw)
-                                .accessibility_label("Refresh")
-                                .tooltip("Refresh")
+                                .accessibility_label(widgets::i18n::t("Refresh"))
+                                .tooltip(widgets::i18n::t("Refresh"))
                                 .on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
                         )
                     }

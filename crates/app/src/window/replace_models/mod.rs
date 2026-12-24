@@ -55,8 +55,8 @@ pub(super) fn render(models: &[&'static Replacement], cx: &mut Context<MainWindo
     let rows: Vec<_> = rows.collect();
     v_flex()
         .child(release_sheet::header(
-            "Better models are available",
-            "Each old model is deleted once its new one is ready",
+            widgets::i18n::t("Better models are available"),
+            widgets::i18n::t("Each old model is deleted once its new one is ready"),
             None,
             cx,
         ))
@@ -66,9 +66,9 @@ pub(super) fn render(models: &[&'static Replacement], cx: &mut Context<MainWindo
                 Button::new("replace-models-close")
                     .quiet(cx)
                     .label(if downloading {
-                        "Continue in background"
+                        widgets::i18n::t("Continue in background")
                     } else {
-                        "Not now"
+                        widgets::i18n::t("Not now")
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.dismiss_update_prompt(cx))),
             ),
@@ -90,7 +90,7 @@ fn row(model: &'static Replacement, cx: &App) -> Div {
     if let Some((done, total)) = model.progress(cx) {
         return row.child(div().flex_1().min_w_0().child(transfer(
             &format!("replace-{}", model.new),
-            format!("Downloading {}", model.new_name()),
+            widgets::i18n::tf("Downloading {}", &[&model.new_name()]),
             done,
             total,
             Some(Rc::new(|_, cx| model.cancel(cx))),
@@ -113,13 +113,16 @@ fn row(model: &'static Replacement, cx: &App) -> Div {
                             .child(model.new_name()),
                     ),
             )
-            .child(div().text_xs().text_color(muted).child(model.why)),
+            .child(div().text_xs().text_color(muted).child(widgets::i18n::t(&(model.why)))),
     )
     .child(
         release_sheet::tinted(
             offline_aware(
                 Button::new(SharedString::from(format!("replace-{}", model.old)))
-                    .label(format!("Replace · {}", size_label(model.size(cx)))),
+                    .label(widgets::i18n::tf(
+                        "Replace · {}",
+                        &[&size_label(model.size(cx))],
+                    )),
                 cx,
             ),
             cx,

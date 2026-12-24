@@ -137,7 +137,7 @@ fn change_member(
     change: impl FnOnce(&Drive, &str, &str) -> anyhow::Result<()> + Send + 'static,
 ) {
     let Some(drive) = cx.global::<Google>().drive() else {
-        done(Err("Sign in with Google first.".into()), cx);
+        done(Err(widgets::i18n::t("Sign in with Google first.")), cx);
         return;
     };
     let Some(shared) = cx
@@ -195,14 +195,14 @@ pub fn invite(
     let (Some(drive), Some(session), Some(client)) =
         (google.drive(), google.session(), google.client())
     else {
-        done(Err("Sign in with Google first.".into()), cx);
+        done(Err(widgets::i18n::t("Sign in with Google first.")), cx);
         return;
     };
     let Some(project) = cx.global::<Projects>().get(id).cloned() else {
         return;
     };
     let Some(shared) = project.shared.clone() else {
-        done(Err("This project isn't shared.".into()), cx);
+        done(Err(widgets::i18n::t("This project isn't shared.")), cx);
         return;
     };
     let id = id.to_owned();
@@ -298,9 +298,9 @@ async fn gmail_session(
         cx.open_url(sign_in.url());
         notify(
             cx,
-            Notification::info(
+            Notification::info(widgets::i18n::t(
                 "To send your invitation from your Gmail, allow it on Google's page in your browser.",
-            ),
+            )),
         );
     });
     let allowed = cx

@@ -15,7 +15,7 @@ impl SkillsView {
                     let short = self.describe(project, cx);
                     Some(short.rsplit('/').next().unwrap_or(&short).to_owned())
                 }
-                (None, Scope::Other) => Some("From settings and packages".to_owned()),
+                (None, Scope::Other) => Some(widgets::i18n::t("From settings and packages")),
                 _ => None,
             };
             if let Some(heading) = heading {
@@ -105,7 +105,7 @@ impl SkillsView {
                             .pt_1p5()
                             .gap_1p5()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(title)
+                            .child(widgets::i18n::t(&(title)))
                             .child(
                                 div()
                                     .font_weight(FontWeight::NORMAL)
@@ -113,7 +113,7 @@ impl SkillsView {
                                     .child(own.len().to_string()),
                             ),
                     )
-                    .child(div().text_xs().text_color(muted).child(detail)),
+                    .child(div().text_xs().text_color(muted).child(widgets::i18n::t(&(detail)))),
             )
             .child(
                 v_flex()
@@ -134,7 +134,7 @@ impl SkillsView {
                                 .text_center()
                                 .text_sm()
                                 .text_color(muted.opacity(0.75))
-                                .child(nothing),
+                                .child(widgets::i18n::t(&(nothing))),
                         )
                     }),
             )
@@ -148,7 +148,7 @@ impl SkillsView {
                     .quiet(cx)
                     .icon(IconName::Plus)
                     .accessibility_label("New skill")
-                    .tooltip("New skill")
+                    .tooltip(widgets::i18n::t("New skill"))
                     .selected(self.selection == Selection::New)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.select(Selection::New, window, cx);
@@ -229,7 +229,7 @@ impl SkillsView {
                         .pt_2()
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
-                        .child(title),
+                        .child(widgets::i18n::t(&(title))),
                 )
                 .children(self.render_cards(&own, cx));
         }
@@ -260,7 +260,7 @@ impl SkillsView {
                 .bg(color.opacity(0.14))
                 .text_xs()
                 .text_color(color)
-                .child(text)
+                .child(widgets::i18n::t(&(text)))
         };
         v_flex()
             .id(ElementId::Name(format!("skill:{}", entry.path).into()))
@@ -345,10 +345,12 @@ impl SkillsView {
                         .child(div().size(px(7.)).rounded_full().bg(colors.success))
                         .child(match &trust {
                             Trust::Saved { path, .. } if *path != scan.cwd => {
-                                format!("Trusted (through {path})")
+                                widgets::i18n::tf("Trusted (through {})", &[&path.as_str()])
                             }
-                            Trust::DefaultAlways => "Trusted (defaultProjectTrust: always)".into(),
-                            _ => "This folder is trusted".into(),
+                            Trust::DefaultAlways => {
+                                widgets::i18n::t("Trusted (defaultProjectTrust: always)")
+                            }
+                            _ => widgets::i18n::t("This folder is trusted"),
                         }),
                 )
                 .when(
@@ -358,7 +360,7 @@ impl SkillsView {
                             Button::new("untrust")
                                 .quiet(cx)
                                 .xsmall()
-                                .label("Stop trusting")
+                                .label(widgets::i18n::t("Stop trusting"))
                                 .on_click(cx.listener(|this, _, _, cx| this.set_trust(false, cx))),
                         )
                     },
@@ -372,21 +374,21 @@ impl SkillsView {
                         .text_xs()
                         .child(div().size(px(7.)).rounded_full().bg(colors.warning))
                         .child(if matches!(trust, Trust::Saved { trusted: false, .. }) {
-                            "You chose not to trust this folder"
+                            widgets::i18n::t("You chose not to trust this folder")
                         } else {
-                            "This folder is not trusted"
+                            widgets::i18n::t("This folder is not trusted")
                         }),
                 )
-                .child(div().text_xs().text_color(muted).child(
+                .child(div().text_xs().text_color(muted).child(widgets::i18n::t(
                     "pi skips the folder's skills, prompts, extensions and .pi settings until \
                      you trust it. Trust only folders whose contents you know: extensions run \
                      code.",
-                ))
+                )))
                 .child(
                     h_flex().child(
                         Button::new("trust")
                             .small()
-                            .label("Trust this folder")
+                            .label(widgets::i18n::t("Trust this folder"))
                             .on_click(cx.listener(|this, _, _, cx| this.set_trust(true, cx))),
                     ),
                 )
@@ -411,7 +413,9 @@ impl SkillsView {
         let untrusted = self
             .chosen_project(cx)
             .is_some_and(|project| !self.is_trusted(&project));
-        let label = |text: &'static str| div().text_xs().text_color(muted).child(text);
+        let label = |text: &'static str| {
+            div().text_xs().text_color(muted).child(widgets::i18n::t(&(text)))
+        };
         let (only, trust_too) = (self.only_on_request, self.trust_too);
         v_flex()
             .min_h_full()
@@ -423,23 +427,23 @@ impl SkillsView {
                             .flex_1()
                             .text_lg()
                             .font_weight(FontWeight::MEDIUM)
-                            .child("New skill"),
+                            .child(widgets::i18n::t("New skill")),
                     )
                     .child(self.render_close(cx)),
             )
-            .child(div().text_sm().text_color(muted).child(
+            .child(div().text_sm().text_color(muted).child(widgets::i18n::t(
                 "A skill gives pi instructions for one kind of task. pi sees only its name and \
                  description, and reads the instructions when a task matches (or when you type \
                  /skill:name).",
-            ))
+            )))
             .child(
                 v_flex()
                     .gap_1()
                     .child(label("Name"))
                     .child(Input::new(&self.name))
-                    .child(div().text_xs().text_color(muted).child(
+                    .child(div().text_xs().text_color(muted).child(widgets::i18n::t(
                         "Lowercase letters, digits and hyphens, at most 64 characters.",
-                    )),
+                    ))),
             )
             .child(
                 v_flex()
@@ -457,7 +461,9 @@ impl SkillsView {
                             Checkbox::new("trust-too")
                                 .small()
                                 .checked(trust_too)
-                                .label("Also trust this folder (pi loads a folder's skills only when it is trusted)")
+                                .label(widgets::i18n::t(
+                                    "Also trust this folder (pi loads a folder's skills only when it is trusted)",
+                                ))
                                 .on_click(cx.listener(|this, checked: &bool, _, cx| {
                                     this.trust_too = *checked;
                                     cx.notify();
@@ -495,7 +501,9 @@ impl SkillsView {
                 Checkbox::new("only-on-request")
                     .small()
                     .checked(only)
-                    .label("Only when I call it with /skill:name (pi will not load it by itself)")
+                    .label(widgets::i18n::t(
+                        "Only when I call it with /skill:name (pi will not load it by itself)",
+                    ))
                     .on_click(cx.listener(|this, checked: &bool, _, cx| {
                         this.only_on_request = *checked;
                         cx.notify();
@@ -507,7 +515,7 @@ impl SkillsView {
                         Button::new("cancel-skill")
                             .form_other(cx)
                             .icon(IconName::Close)
-                            .label("Cancel")
+                            .label(widgets::i18n::t("Cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.select(Selection::None, window, cx);
                             })),
@@ -516,7 +524,11 @@ impl SkillsView {
                         Button::new("create-skill")
                             .form_action(cx)
                             .icon(IconName::Check)
-                            .label(if self.busy { "Creating…" } else { "Create skill" })
+                            .label(if self.busy {
+                                widgets::i18n::t("Creating…")
+                            } else {
+                                widgets::i18n::t("Create skill")
+                            })
                             .disabled(self.busy)
                             .on_click(cx.listener(|this, _, _, cx| this.create(cx))),
                     )),
@@ -538,7 +550,7 @@ impl SkillsView {
                         .flex_1()
                         .min_w_0()
                         .items_start()
-                        .child(title)
+                        .child(widgets::i18n::t(&(title)))
                         .child(
                             div()
                                 .w_full()
@@ -556,8 +568,10 @@ impl SkillsView {
         let for_project = self.new_scope == NewScope::Project;
         let chosen = self.chosen_project(cx);
         let detail = chosen.as_deref().map_or_else(
-            || "Choose a folder".into(),
-            |project| format!("Only in {}", self.describe(project, cx)).into(),
+            || widgets::i18n::t("Choose a folder").into(),
+            |project| {
+                widgets::i18n::tf("Only in {}", &[&self.describe(project, &cx)]).into()
+            },
         );
         let projects: Vec<(String, SharedString, SharedString)> = self
             .projects(cx)
@@ -600,7 +614,7 @@ impl SkillsView {
                         .child(face(
                             Icon::from(AppIcon::Globe),
                             "All folders",
-                            "pi can use it everywhere".into(),
+                            widgets::i18n::t("pi can use it everywhere").into(),
                             false,
                         ))
                         .accessibility_label("All folders")
@@ -628,7 +642,7 @@ impl SkillsView {
             .small()
             .icon(IconName::Close)
             .accessibility_label("Close")
-            .tooltip("Close")
+            .tooltip(widgets::i18n::t("Close"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.select(Selection::None, window, cx);
             }))
@@ -657,7 +671,7 @@ impl SkillsView {
         let text = match &self.loaded_text {
             None => {
                 let close = self.render_close(cx).into_any_element();
-                return message("Reading SKILL.md…".into(), muted, close);
+                return message(widgets::i18n::t("Reading SKILL.md…").into(), muted, close);
             }
             Some(Err(error)) => {
                 let close = self.render_close(cx).into_any_element();
@@ -708,19 +722,27 @@ impl SkillsView {
             )
             .when(!loaded, |this| {
                 let reason = if entry.as_ref().is_some_and(|e| e.scope == Scope::Project) {
-                    "pi does not load this skill: the folder is not trusted (see the left)."
+                    widgets::i18n::t(
+                        "pi does not load this skill: the folder is not trusted (see the left).",
+                    )
                 } else {
-                    "pi did not load this skill: its description may be missing, or another \
-                     skill may have its name."
+                    widgets::i18n::t(
+                        "pi did not load this skill: its description may be missing, or another \
+                         skill may have its name.",
+                    )
                 };
                 this.child(div().text_xs().text_color(colors.warning).child(reason))
             })
             .when(read_only, |this| {
                 this.child(div().text_xs().text_color(muted).child(if builtin {
-                    "This skill comes with Pistachio, which restores it whenever a session \
-                     starts. To change it, copy it into a new skill with another name."
+                    widgets::i18n::t(
+                        "This skill comes with Pistachio, which restores it whenever a session \
+                         starts. To change it, copy it into a new skill with another name.",
+                    )
                 } else {
-                    "This skill comes from a pi package; change it where the package comes from."
+                    widgets::i18n::t(
+                        "This skill comes from a pi package; change it where the package comes from.",
+                    )
                 }))
             })
             .when(!read_only, |this| {
@@ -728,7 +750,7 @@ impl SkillsView {
                     Checkbox::new("skill-only-on-request")
                         .small()
                         .checked(only)
-                        .label("Only when I call it with /skill:name")
+                        .label(widgets::i18n::t("Only when I call it with /skill:name"))
                         .on_click(cx.listener(move |this, checked: &bool, window, cx| {
                             this.set_only_on_request(toggle_path.clone(), *checked, window, cx);
                         })),
@@ -761,7 +783,7 @@ impl SkillsView {
         let changed = self.is_changed(cx);
         let (status, color) = match (&self.detail_error, &self.notice) {
             (Some(error), _) => (Some(error.clone()), colors.error),
-            (None, _) if changed => (Some("Unsaved changes".into()), muted),
+            (None, _) if changed => (Some(widgets::i18n::t("Unsaved changes").into()), muted),
             (None, notice) => (notice.clone(), muted),
         };
         footer(status.map(|status| (status, color)))
@@ -771,7 +793,7 @@ impl SkillsView {
                         Button::new("trash-skill")
                             .form_danger(cx)
                             .icon(Icon::from(AppIcon::Trash))
-                            .label("Move to trash")
+                            .label(widgets::i18n::t("Move to trash"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.confirm_trash = true;
                                 cx.notify();
@@ -782,7 +804,7 @@ impl SkillsView {
                             Button::new("discard-skill")
                                 .form_other(cx)
                                 .icon(Icon::from(AppIcon::RotateCcw))
-                                .label("Discard")
+                                .label(widgets::i18n::t("Discard"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.discard_changes(window, cx);
                                 })),
@@ -799,7 +821,11 @@ impl SkillsView {
                                 }
                             })
                             .icon(IconName::Check)
-                            .label(if self.busy { "Saving…" } else { "Save" })
+                            .label(if self.busy {
+                                widgets::i18n::t("Saving…")
+                            } else {
+                                widgets::i18n::t("Save")
+                            })
                             .disabled(self.busy || !changed)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.save_skill(path.clone(), cx);
@@ -810,7 +836,7 @@ impl SkillsView {
     }
 
     fn render_confirm_trash(&self, name: &str, path: String, cx: &mut Context<Self>) -> AnyElement {
-        let question = format!("Move {name} to the trash?").into();
+        let question = widgets::i18n::tf("Move {} to the trash?", &[&name]).into();
         footer(Some((question, cx.theme().foreground)))
             .child(
                 buttons()
@@ -818,7 +844,7 @@ impl SkillsView {
                         Button::new("trash-no")
                             .form_other(cx)
                             .icon(IconName::Close)
-                            .label("Keep it")
+                            .label(widgets::i18n::t("Keep it"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.confirm_trash = false;
                                 cx.notify();
@@ -828,7 +854,7 @@ impl SkillsView {
                         Button::new("trash-yes")
                             .form_danger(cx)
                             .icon(Icon::from(AppIcon::Trash))
-                            .label("Move to trash")
+                            .label(widgets::i18n::t("Move to trash"))
                             .disabled(self.busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.trash_skill(path.clone(), cx);
@@ -945,7 +971,7 @@ fn project_menu(
         .min_w(px(280.))
         .max_h(px(340.))
         .scrollable(true)
-        .label("Folder");
+        .label(widgets::i18n::t("Folder"));
     for (project, name, parent) in projects {
         // Looked at when the menu opens, not before: looking at a folder under Desktop or
         // Documents can make macOS ask for access.
@@ -994,7 +1020,7 @@ fn project_menu(
         menu = menu.separator();
     }
     menu.item(
-        PopupMenuItem::new("Choose a folder…")
+        PopupMenuItem::new(widgets::i18n::t("Choose a folder…"))
             .icon(IconName::FolderOpen)
             .on_click(move |_, _, cx| {
                 let _ = page.update(cx, |page, cx| page.pick_project(cx));

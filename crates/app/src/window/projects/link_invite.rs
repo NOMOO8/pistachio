@@ -47,7 +47,9 @@ impl MainWindow {
         else {
             return;
         };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Their name"));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(widgets::i18n::t("Their name"))
+        });
         let state: Rc<RefCell<LinkInvite>> = Rc::default();
         let make: widgets::dialog::Submit = {
             let (state, input, id) = (state.clone(), input.clone(), id.clone());
@@ -57,7 +59,7 @@ impl MainWindow {
                 }
                 let who = input.read(cx).value().trim().to_owned();
                 if who.is_empty() {
-                    state.borrow_mut().problem = Some("Enter their name.".into());
+                    state.borrow_mut().problem = Some(widgets::i18n::t("Enter their name."));
                     window.refresh();
                     return;
                 }
@@ -85,8 +87,10 @@ impl MainWindow {
                                     state.made = Some((who, link));
                                 }
                                 Err(error) => {
-                                    state.problem =
-                                        Some(format!("Couldn't make the link: {error}"));
+                                    state.problem = Some(widgets::i18n::tf(
+                                        "Couldn't make the link: {}",
+                                        &[&error.to_string()],
+                                    ));
                                 }
                             }
                         }
@@ -146,7 +150,11 @@ impl MainWindow {
                 Button::new("link-invite-create")
                     .outline()
                     .icon(Icon::from(AppIcon::Link))
-                    .label(if making { "Making…" } else { "Create link" })
+                    .label(if making {
+                        widgets::i18n::t("Making…")
+                    } else {
+                        widgets::i18n::t("Create link")
+                    })
                     .disabled(making)
                     .on_click(move |_, window, cx| make(window, cx))
             };
@@ -172,17 +180,22 @@ impl MainWindow {
                             )
                             .child(
                                 CopyButton::new("link-invite-copy", link)
-                                    .tooltip("Copy the invite link"),
+                                    .tooltip(widgets::i18n::t("Copy the invite link")),
                             ),
                     )
                     .child(
                         div()
                             .text_sm()
                             .text_color(muted)
-                            .child(format!("For {who} only. {WORKS}")),
+                            .child(widgets::i18n::tf(
+                                "For {} only. {}",
+                                &[&who, &widgets::i18n::t(&(WORKS))],
+                            )),
                     )
             });
-            dialog.title(format!("Invite to {name}")).w(px(520.)).child(
+            dialog
+                .title(widgets::i18n::tf("Invite to {}", &[&name]))
+                .w(px(520.)).child(
                 v_flex()
                     .gap_3()
                     .child(
@@ -198,7 +211,7 @@ impl MainWindow {
                     .children(link)
                     .child(
                         v_flex()
-                            .child(div().pb_2().text_sm().text_color(muted).child("People"))
+                            .child(div().pb_2().text_sm().text_color(muted).child(widgets::i18n::t("People")))
                             .child(member_list(&id, window, cx)),
                     ),
             )

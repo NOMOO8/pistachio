@@ -78,7 +78,7 @@ impl ModelsDialog {
                             .quiet(cx)
                             .small()
                             .icon(Icon::from(AppIcon::SquarePen).text_color(muted))
-                            .label("Edit models.json")
+                            .label(widgets::i18n::t("Edit models.json"))
                             .on_click(cx.listener(|this, _, _, cx| this.show(Screen::Json, cx))),
                     ),
                 ),
@@ -135,7 +135,7 @@ impl ModelsDialog {
                 .pt_3()
                 .border_t_1()
                 .border_color(border)
-                .child(label("Connected", cx))
+                .child(label(widgets::i18n::t("Connected"), cx))
                 .child(
                     div()
                         .id("models-connected")
@@ -179,14 +179,14 @@ impl ModelsDialog {
         let more = Button::new("more-providers")
             .quiet(cx)
             .small()
-            .label("More providers")
+            .label(widgets::i18n::t("More providers"))
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| more_providers(menu, &weak));
         v_flex()
             .gap_3()
-            .child(Self::render_top("API provider model", None, cx))
+            .child(Self::render_top(widgets::i18n::t("API provider model"), None, cx))
             .child(label(
-                "With an API key, or a sign-in where the provider has one",
+                widgets::i18n::t("With an API key, or a sign-in where the provider has one"),
                 cx,
             ))
             .child(grid(cards))
@@ -276,7 +276,7 @@ pub(super) fn available(models: Option<usize>, cx: &App) -> AnyElement {
         .child(label(
             match models {
                 Some(models) => count(models, "model"),
-                None => "Wants a key".to_owned(),
+                None => widgets::i18n::t("Wants a key"),
             },
             cx,
         ))
@@ -291,8 +291,10 @@ pub fn describe(
 ) -> (Icon, String) {
     if provider.built_in().is_some() {
         let detail = match available.get(&provider.id) {
-            Some(models) => format!("API key · {}", count(*models, "model")),
-            None => "API key".to_owned(),
+            Some(models) => {
+                widgets::i18n::tf("API key · {}", &[&count(*models,  "model").as_str()])
+            }
+            None => widgets::i18n::t("API key"),
         };
         return (AppIcon::Key.into(), detail);
     }

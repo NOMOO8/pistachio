@@ -160,7 +160,7 @@ impl Sidebar {
                 .text_xs()
                 .text_color(muted)
                 .truncate()
-                .child(text)
+                .child(widgets::i18n::t(&(text)))
         };
         let mut list = v_flex().w_full().gap_0p5().px_2().pb_3();
         let mut shown = 0;
@@ -285,7 +285,7 @@ impl Sidebar {
                     .pt_4()
                     .text_sm()
                     .text_color(muted)
-                    .child("No matches"),
+                    .child(widgets::i18n::t("No matches")),
             );
         }
         if projects.is_empty() {
@@ -296,7 +296,9 @@ impl Sidebar {
                     .pb_2()
                     .text_sm()
                     .text_color(muted)
-                    .child("Keep related chats, coding sessions and files together in a project."),
+                    .child(widgets::i18n::t(
+                        "Keep related chats, coding sessions and files together in a project.",
+                    )),
             );
         }
         list

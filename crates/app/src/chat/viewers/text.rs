@@ -114,9 +114,14 @@ impl TextViewer {
 
     fn lines(&self) -> Option<SharedString> {
         match self.state {
-            State::Open { lines, cut: true } => Some(format!("First {lines} lines").into()),
-            State::Open { lines: 1, .. } => Some("1 line".into()),
-            State::Open { lines, .. } => Some(format!("{lines} lines").into()),
+            State::Open {
+                lines,
+                cut: true,
+            } => Some(widgets::i18n::tf("First {} lines", &[&lines.to_string()]).into()),
+            State::Open { lines: 1, .. } => Some(widgets::i18n::t("1 line").into()),
+            State::Open { lines, .. } => {
+                Some(widgets::i18n::tf("{} lines", &[&lines.to_string()]).into())
+            }
             _ => None,
         }
     }
@@ -132,7 +137,7 @@ impl Render for TextViewer {
                 error.clone(),
                 Button::new("text-folder")
                     .form_other(cx)
-                    .label("Show in folder")
+                    .label(widgets::i18n::t("Show in folder"))
                     .on_click(cx.listener(|this, _, _, cx| cx.reveal_path(&this.path))),
                 cx,
             )

@@ -48,7 +48,7 @@ pub(super) fn render_assistant(
                             .text_size(ACTIVITY_TEXT)
                             .text_color(cx.palette.warning)
                             .child(Icon::new(IconName::TriangleAlert).small())
-                            .child("Not checked"),
+                            .child(widgets::i18n::t("Not checked")),
                     );
                 }
                 column = column.child(match cx.chat.markdown(key) {

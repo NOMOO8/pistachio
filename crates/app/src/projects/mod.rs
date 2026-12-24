@@ -117,7 +117,9 @@ impl Projects {
             .default_global::<Self>()
             .store
             .clone()
-            .ok_or("pi's settings folder is unknown, so projects can't be saved.")?;
+            .ok_or(widgets::i18n::t(
+                "pi's settings folder is unknown, so projects can't be saved.",
+            ))?;
         let project = store.create(name).map_err(|error| error.to_string())?;
         cx.update_global::<Self, _>(|this, _| this.list.push(project.clone()));
         Ok(project)
@@ -204,7 +206,7 @@ impl Projects {
             .store
             .as_ref()
             .map(|store| store.folder(id))
-            .ok_or("pi's settings folder is unknown.")?;
+            .ok_or(widgets::i18n::t("pi's settings folder is unknown."))?;
         if folder.exists() {
             trash::delete(&folder).map_err(|error| error.to_string())?;
         }

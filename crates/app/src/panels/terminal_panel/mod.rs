@@ -232,7 +232,9 @@ impl TerminalPanel {
                     "could not start a terminal in {}: {error}",
                     self.cwd.display()
                 );
-                self.state = State::Failed(format!("Could not start a shell: {error}").into());
+                self.state = State::Failed(
+                    widgets::i18n::tf("Could not start a shell: {}", &[&error.to_string()]).into(),
+                );
             }
         }
     }
@@ -470,7 +472,7 @@ impl TerminalPanel {
                 div()
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(theme.foreground)
-                    .child("Terminal"),
+                    .child(widgets::i18n::t("Terminal")),
             )
             .child(div().truncate().child(folder))
             .when_some(self.title.clone(), |this, title| {
@@ -483,8 +485,8 @@ impl TerminalPanel {
                     .quiet(cx)
                     .xsmall()
                     .icon(IconName::Close)
-                    .accessibility_label("Close terminal")
-                    .tooltip("Close terminal")
+                    .accessibility_label(widgets::i18n::t("Close terminal"))
+                    .tooltip(widgets::i18n::t("Close terminal"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(TerminalPanelEvent::Closed))),
             )
     }

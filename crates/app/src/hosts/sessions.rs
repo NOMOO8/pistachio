@@ -78,7 +78,7 @@ impl Hosts {
         cx: &mut Context<Self>,
     ) -> Task<Result<(), String>> {
         let Some(ssh) = self.ssh_mut(id) else {
-            return Task::ready(Err("Unknown host".to_owned()));
+            return Task::ready(Err(widgets::i18n::t("Unknown host")));
         };
         let texts: Vec<String> = paths
             .iter()

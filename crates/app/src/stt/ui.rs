@@ -26,7 +26,7 @@ pub fn open_download_dialog(window: &mut Window, cx: &mut App) {
     });
     open_form_dialog(None, window, cx, move |dialog_view, _, _| {
         dialog_view
-            .title("Download a speech-to-text model?")
+            .title(widgets::i18n::t("Download a speech-to-text model?"))
             .w(px(560.))
             .child(dialog.clone())
     });
@@ -58,11 +58,11 @@ impl Render for DownloadDialog {
         let selected = self.selected;
         v_flex()
             .gap_3()
-            .child(div().text_sm().text_color(muted).child(
+            .child(div().text_sm().text_color(muted).child(widgets::i18n::t(
                 "Speak instead of typing. The model runs on this computer, so what you say is \
                  never sent anywhere. It is downloaded once from Hugging Face; you can change \
                  or remove it later in Settings → Speech to text.",
-            ))
+            )))
             .child(v_flex().gap_2().children(rows))
             .child(
                 h_flex()
@@ -71,7 +71,7 @@ impl Render for DownloadDialog {
                     .pt_1()
                     .child(
                         Button::new("speech-download-cancel")
-                            .label("Not now")
+                            .label(widgets::i18n::t("Not now"))
                             .ghost()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
@@ -131,16 +131,28 @@ fn details(model: &Model) -> Details {
 fn part(file: &ModelFile) -> Part {
     let has = |word| file.name.contains(word);
     let (icon, name, what): (Icon, _, _) = if has("encoder") {
-        (IconName::Mic.into(), "Encoder", "Listens to what you say")
+        (
+            IconName::Mic.into(),
+            widgets::i18n::t("Encoder"),
+            widgets::i18n::t("Listens to what you say"),
+        )
     } else if has("decoder") {
-        (AppIcon::Brain.into(), "Decoder", "Finds the words")
+        (
+            AppIcon::Brain.into(),
+            widgets::i18n::t("Decoder"),
+            widgets::i18n::t("Finds the words"),
+        )
     } else if has("joiner") {
-        (AppIcon::Link.into(), "Joiner", "Combines the other two")
+        (
+            AppIcon::Link.into(),
+            widgets::i18n::t("Joiner"),
+            widgets::i18n::t("Combines the other two"),
+        )
     } else {
         (
             AppIcon::Library.into(),
-            "Vocabulary",
-            "The pieces of words it writes with",
+            widgets::i18n::t("Vocabulary"),
+            widgets::i18n::t("The pieces of words it writes with"),
         )
     };
     Part {
@@ -221,7 +233,7 @@ fn model_summary(model: &'static Model, cx: &App) -> Div {
                             .rounded_md()
                             .bg(accent.opacity(0.15))
                             .text_color(accent)
-                            .child("Recommended"),
+                            .child(widgets::i18n::t("Recommended")),
                     )
                 }),
         )
@@ -306,7 +318,7 @@ pub fn download_banner(cx: &App) -> Option<AnyElement> {
                     .icon(IconName::Close)
                     .ghost()
                     .xsmall()
-                    .tooltip("Cancel the download")
+                    .tooltip(widgets::i18n::t("Cancel the download"))
                     .accessibility_label("Cancel the download")
                     .on_click(|_, _, cx| {
                         super::models::models(cx).update(cx, |models, _| models.cancel_download());
@@ -342,11 +354,11 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                         div()
                             .text_xs()
                             .text_color(palette(cx).accent)
-                            .child("In use")
+                            .child(widgets::i18n::t("In use"))
                             .into_any_element()
                     } else {
                         Button::new(SharedString::from(format!("speech-use-{}", model.id)))
-                            .label("Use")
+                            .label(widgets::i18n::t("Use"))
                             .outline()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -358,7 +370,7 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                     })
                     .child(
                         Button::new(SharedString::from(format!("speech-remove-{}", model.id)))
-                            .label("Remove")
+                            .label(widgets::i18n::t("Remove"))
                             .ghost()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -391,7 +403,7 @@ pub fn settings_model_rows(cx: &App) -> AnyElement {
                         .when_some(progress, |this, (done, total)| {
                             this.child(transfer(
                                 &format!("speech-{}", model.id),
-                                "Downloading",
+                                widgets::i18n::t("Downloading"),
                                 done,
                                 total,
                                 Some(Rc::new(|_, cx| {

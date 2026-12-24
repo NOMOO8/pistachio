@@ -126,12 +126,12 @@ impl Composer {
         let downloading = crate::stt::models::models(cx).read(cx).download().is_some()
             && crate::stt::session_config(cx).is_none();
         let tooltip: String = match status {
-            SpeechStatus::Connecting => "Loading the speech model…".into(),
-            _ if active => "Stop dictation (Enter)".into(),
-            _ if downloading => "Speech model is downloading…".into(),
-            _ => format!(
+            SpeechStatus::Connecting => widgets::i18n::t("Loading the speech model…"),
+            _ if active => widgets::i18n::t("Stop dictation (Enter)"),
+            _ if downloading => widgets::i18n::t("Speech model is downloading…"),
+            _ => widgets::i18n::tf(
                 "Dictate (hold {} to talk, tap to toggle)",
-                crate::stt::shortcut::LABEL
+                &[&crate::stt::shortcut::LABEL],
             ),
         };
         Button::new("dictate")
@@ -169,9 +169,9 @@ impl Composer {
         };
         let placeholder = match status {
             SpeechStatus::Connecting => crate::stt::models::active_model(cx)
-                .map_or_default(|model| format!("Loading {}…", model.name)),
-            SpeechStatus::Stopping => "Finishing…".to_owned(),
-            _ => "Listening… speak now".to_owned(),
+                .map_or_default(|model| widgets::i18n::tf("Loading {}…", &[&model.name])),
+            SpeechStatus::Stopping => widgets::i18n::t("Finishing…"),
+            _ => widgets::i18n::t("Listening… speak now"),
         };
         let shown_transcript = if dictation.transcript.is_empty() {
             placeholder
@@ -219,7 +219,7 @@ impl Composer {
                         div()
                             .text_xs()
                             .text_color(muted)
-                            .child("Enter to finish · Esc to discard"),
+                            .child(widgets::i18n::t("Enter to finish · Esc to discard")),
                     ),
             )
             .into_any_element()

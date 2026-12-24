@@ -253,7 +253,8 @@ impl Sidebar {
                     (false, Mode::Chat, false) => "Every chat is in a project",
                     (false, Mode::Code, false) => "Every coding session is in a project",
                 };
-                list = list.child(div().px_2().pt_4().text_sm().text_color(muted).child(text));
+                list = list
+                    .child(div().px_2().pt_4().text_sm().text_color(muted).child(widgets::i18n::t(&(text))));
             }
             return list;
         }
@@ -274,7 +275,7 @@ impl Sidebar {
                                 .pb_1()
                                 .text_xs()
                                 .text_color(muted)
-                                .child(group),
+                                .child(widgets::i18n::t(&(group))),
                         );
                     }
                     list = list.child(rows::session_row(self, &row, 0, None, now, cx));
@@ -343,8 +344,10 @@ impl Sidebar {
                 let hosts = hosts.read(cx);
                 let text = match (hosts.sessions_loaded(&host), hosts.sessions_error(&host)) {
                     (_, Some(error)) => format!("Could not list sessions: {error}"),
-                    (false, None) if status.is_connected() => "Loading sessions…".to_owned(),
-                    _ => "No sessions on this host yet".to_owned(),
+                    (false, None) if status.is_connected() => {
+                        widgets::i18n::t("Loading sessions…")
+                    }
+                    _ => widgets::i18n::t("No sessions on this host yet"),
                 };
                 list = list.child(
                     div()

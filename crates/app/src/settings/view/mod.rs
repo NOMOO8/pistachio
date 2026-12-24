@@ -123,12 +123,23 @@ impl SettingsView {
                     .default_value(value)
             })
         };
-        let brave_key = key_input(brave, "From BRAVE_API_KEY if empty", window, cx);
+        let brave_key = key_input(
+            brave,
+            &widgets::i18n::t("From BRAVE_API_KEY if empty"),
+            window,
+            cx,
+        );
         let site_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("github.com, or github.com/* with its subdomains")
+            InputState::new(window, cx).placeholder(widgets::i18n::t(
+                "github.com, or github.com/* with its subdomains",
+            ))
         });
-        let tavily_key = key_input(tavily, "From TAVILY_API_KEY if empty", window, cx);
+        let tavily_key = key_input(
+            tavily,
+            &widgets::i18n::t("From TAVILY_API_KEY if empty"),
+            window,
+            cx,
+        );
         let parsers = document_parsers(cx);
         parsers.update(cx, DocumentParsers::refresh);
         let imaging = crate::imaging::try_imaging(cx);

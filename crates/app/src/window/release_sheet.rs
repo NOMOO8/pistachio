@@ -68,7 +68,7 @@ pub(super) fn header(
                 .text_color(palette.info)
                 .cursor_pointer()
                 .hover(|style| style.underline())
-                .child("Release notes ↗")
+                .child(widgets::i18n::t("Release notes ↗"))
                 .on_click(move |_, _, cx| cx.open_url(&page))
         }))
 }

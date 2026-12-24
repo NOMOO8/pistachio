@@ -352,7 +352,7 @@ impl Question {
             Kind::Always if alone(Kind::Always) => button
                 .tinted(palette.info, cx)
                 .icon(Icon::from(AppIcon::Pin))
-                .label("Always")
+                .label(widgets::i18n::t("Always"))
                 .tooltip(label),
             Kind::Always => button
                 .tinted(palette.info, cx)
@@ -389,7 +389,7 @@ impl Question {
                         .xsmall()
                         .rounded(ButtonRounded::Size(px(11.)))
                         .icon(icon)
-                        .tooltip(tip)
+                        .tooltip(widgets::i18n::t(&(tip)))
                         .accessibility_label(tip)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.expanded = !this.expanded;
@@ -444,7 +444,10 @@ impl Render for Question {
                 Line::About(text) => Some(text.clone()),
                 Line::Warning(_) => None,
             });
-        let waiting = format!("waiting {}", waited(self.asked.elapsed().as_secs()));
+        let waiting = widgets::i18n::tf(
+            "waiting {}",
+            &[&waited(self.asked.elapsed().as_secs())],
+        );
         let second = h_flex()
             .min_w_0()
             .gap_1()

@@ -59,7 +59,7 @@ pub fn saved_hosts(
                 div()
                     .text_sm()
                     .text_color(muted)
-                    .child("No saved connections yet."),
+                    .child(widgets::i18n::t("No saved connections yet.")),
             )
         })
         .children(rows)
@@ -69,8 +69,8 @@ pub fn saved_hosts(
                     Button::new("settings-add-host")
                         .quiet(cx)
                         .icon(IconName::Plus)
-                        .accessibility_label("Add SSH connection")
-                        .tooltip("Add SSH connection")
+                        .accessibility_label(widgets::i18n::t("Add SSH connection"))
+                        .tooltip(widgets::i18n::t("Add SSH connection"))
                         .on_click(move |_, window, cx| {
                             on_action(SavedHostAction::Add, window, cx);
                         }),
@@ -98,7 +98,7 @@ fn host_row(
     };
     // A failure is said in full below the row; the row says it in a word.
     let (line, line_color) = if failed.is_some() {
-        ("Can't connect".into(), widgets::theme::palette(cx).error)
+        (widgets::i18n::t("Can't connect").into(), widgets::theme::palette(cx).error)
     } else {
         (super::status_text(status), cx.theme().muted_foreground)
     };
@@ -127,12 +127,12 @@ fn host_row(
         match crate::projects::file_servers::FileServers::look(cx, &place) {
             Some(crate::projects::file_servers::Look::Found(Some(found))) => {
                 Some(if found.running {
-                    "File sharing"
+                    widgets::i18n::t("File sharing")
                 } else {
-                    "File sharing paused"
+                    widgets::i18n::t("File sharing paused")
                 })
             }
-            _ if projects > 0 => Some("File sharing"),
+            _ if projects > 0 => Some(widgets::i18n::t("File sharing")),
             _ => None,
         }
     };
@@ -197,7 +197,7 @@ fn host_row(
                     };
                     toggle(action, window, cx);
                 },
-                Some(format!("Connect {label}").into()),
+                Some(widgets::i18n::tf("Connect {}", &[&label]).into()),
                 cx,
             )
             .flex_none()
@@ -212,13 +212,15 @@ fn host_row(
                         .quiet(cx)
                         .small()
                         .icon(IconName::EllipsisVertical)
-                        .accessibility_label(format!("More actions for {label}"))
+                        .accessibility_label(widgets::i18n::tf("More actions for {}", &[&label]))
                         .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
-                            let item = |label: &'static str, action: SavedHostAction| {
+                            let item = |label: &str, action: SavedHostAction| {
                                 let on_action = menu.clone();
-                                PopupMenuItem::new(label).on_click(move |_, window, cx| {
-                                    on_action(action.clone(), window, cx);
-                                })
+                                PopupMenuItem::new(widgets::i18n::t(&(label))).on_click(
+                                    move |_, window, cx| {
+                                        on_action(action.clone(), window, cx);
+                                    },
+                                )
                             };
                             let id = || menu_id.clone();
                             popup
@@ -276,10 +278,10 @@ pub fn confirm_remove_host(host: &HostId, window: &mut Window, cx: &mut App) {
     window.open_alert_dialog(cx, move |alert, _, _| {
         let host = host.clone();
         alert
-            .title(format!("Remove “{label}”?"))
-            .description("Its connection is closed. Sessions on the host are kept.")
+            .title(widgets::i18n::tf("Remove “{}”?", &[&label]))
+            .description(widgets::i18n::t("Its connection is closed. Sessions on the host are kept."))
             .confirm()
-            .ok_text("Remove")
+            .ok_text(widgets::i18n::t("Remove"))
             .ok_variant(ButtonVariant::Danger)
             .on_ok(move |_, _, cx| {
                 hosts(cx).update(cx, |hosts, cx| hosts.remove(&host, cx));
@@ -315,13 +317,13 @@ fn open_input_dialog(
                     .gap_2()
                     .child(
                         Button::new("host-edit-cancel")
-                            .label("Cancel")
+                            .label(widgets::i18n::t("Cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
                         Button::new("host-edit-save")
                             .primary()
-                            .label("Save")
+                            .label(widgets::i18n::t("Save"))
                             .on_click(move |_, window, cx| submit(window, cx)),
                     ),
             )

@@ -50,7 +50,9 @@ impl FileEntry {
             |name| name.to_string_lossy().into_owned(),
         );
         let detail = match &change.kind {
-            ChangeKind::Renamed { from } => format!("from {}", from.display()),
+            ChangeKind::Renamed { from } => {
+                widgets::i18n::tf("from {}", &[&from.display().to_string()])
+            }
             _ => change
                 .path
                 .parent()
@@ -106,9 +108,9 @@ impl Summary {
             .or(repo.head_short.as_deref())
             .unwrap_or("HEAD");
         let files = match repo.files.len() {
-            0 => "no changes".to_owned(),
-            1 => "1 file".to_owned(),
-            n => format!("{n} files"),
+            0 => widgets::i18n::t("no changes"),
+            1 => widgets::i18n::t("1 file"),
+            n => widgets::i18n::tf("{} files", &[&n.to_string()]),
         };
         let (additions, deletions) = repo.totals();
         Self {

@@ -66,27 +66,28 @@ pub fn failure_notice(
         .small()
         .outline()
         .icon(widgets::AppIcon::RotateCcw)
-        .label("Connect again")
+        .label(widgets::i18n::t("Connect again"))
         .on_click(move |_, window, cx| retry(window, cx));
     if let Some(detail) = remote::local_network_detail(message) {
-        return widgets::Notice::warning("macOS may be blocking the local network")
+        return widgets::Notice::warning(widgets::i18n::t("macOS may be blocking the local network"))
             .icon(widgets::AppIcon::WifiOff)
-            .body(format!(
-                "Pistachio couldn't reach {label} ({detail}). If it is on, allow Pistachio to \
-                 find devices on your local network, then connect again."
+            .body(widgets::i18n::tf(
+                "Pistachio couldn't reach {} ({}). If it is on, allow Pistachio to \
+                 find devices on your local network, then connect again.",
+                &[&label, &detail],
             ))
             .path([
-                "System Settings",
-                "Privacy & Security",
-                "Local Network",
-                "Pistachio on",
+                widgets::i18n::t("System Settings"),
+                widgets::i18n::t("Privacy & Security"),
+                widgets::i18n::t("Local Network"),
+                widgets::i18n::t("Pistachio on"),
             ])
             .action(
                 Button::new(SharedString::from(format!("{id}-settings")))
                     .small()
                     .outline()
                     .icon(widgets::AppIcon::ExternalLink)
-                    .label("Open Local Network settings")
+                    .label(widgets::i18n::t("Open Local Network settings"))
                     .on_click(|_, _, cx| cx.open_url(LOCAL_NETWORK_SETTINGS)),
             )
             .action(again);
@@ -100,7 +101,8 @@ pub fn failure_notice(
             )
         }
         None => {
-            widgets::Notice::error(format!("Couldn't connect to {label}")).body(message.to_owned())
+            widgets::Notice::error(widgets::i18n::tf("Couldn't connect to {}", &[&label]))
+                .body(message.to_owned())
         }
     };
     notice.action(again).center_actions()
@@ -112,38 +114,43 @@ fn unreachable_words(label: &str, why: &remote::Unreachable) -> (String, String)
     let name = |host: &Option<String>| host.clone().unwrap_or_else(|| label.to_owned());
     match why {
         Why::NotFound { host } => (
-            format!("Can't find {}", name(host)),
-            "Your Mac can't look up this address. If the device is on a VPN or another \
-             network, connect to it first."
-                .into(),
+            widgets::i18n::tf("Can't find {}", &[&name(host).as_str()]),
+            widgets::i18n::t(
+                "Your Mac can't look up this address. If the device is on a VPN or another \
+                 network, connect to it first.",
+            ),
         ),
         Why::NoAnswer { host } => (
-            format!("{} didn't answer", name(host)),
-            "It may be off, asleep, or on another network. Check that it's on, and that you're \
-             on its network or VPN."
-                .into(),
+            widgets::i18n::tf("{} didn't answer", &[&name(host).as_str()]),
+            widgets::i18n::t(
+                "It may be off, asleep, or on another network. Check that it's on, and that \
+                 you're on its network or VPN.",
+            ),
         ),
         Why::Refused { host } => (
-            format!("SSH isn't open on {}", name(host)),
-            "The device answered, but nothing on it takes SSH connections. Check that SSH \
-             (Remote Login on a Mac) is turned on."
-                .into(),
+            widgets::i18n::tf("SSH isn't open on {}", &[&name(host).as_str()]),
+            widgets::i18n::t(
+                "The device answered, but nothing on it takes SSH connections. Check that \
+                 SSH (Remote Login on a Mac) is turned on.",
+            ),
         ),
         Why::NoRoute { host } => (
-            format!("No way to reach {}", name(host)),
-            "Your Mac has no network path to it. Check your connection, or connect to its \
-             network or VPN first."
-                .into(),
+            widgets::i18n::tf("No way to reach {}", &[&name(host).as_str()]),
+            widgets::i18n::t(
+                "Your Mac has no network path to it. Check your connection, or connect to \
+                 its network or VPN first.",
+            ),
         ),
         Why::Closed { host } => (
-            format!("{} closed the connection", name(host)),
-            "It hung up before SSH could start. It may be busy or turning connections away; \
-             try again in a moment."
-                .into(),
+            widgets::i18n::tf("{} closed the connection", &[&name(host).as_str()]),
+            widgets::i18n::t(
+                "It hung up before SSH could start. It may be busy or turning connections \
+                 away; try again in a moment.",
+            ),
         ),
         Why::Other => (
-            format!("Couldn't connect to {label}"),
-            "Pistachio couldn't reach it.".into(),
+            widgets::i18n::tf("Couldn't connect to {}", &[&label]),
+            widgets::i18n::t("Pistachio couldn't reach it."),
         ),
     }
 }
@@ -151,14 +158,18 @@ fn unreachable_words(label: &str, why: &remote::Unreachable) -> (String, String)
 /// A one-line explanation of a status, for tooltips.
 pub fn status_text(status: &HostStatus) -> SharedString {
     match status {
-        HostStatus::Idle => "Not connected".into(),
-        HostStatus::Connecting => "Connecting…".into(),
-        HostStatus::Connected => "Connected".into(),
-        HostStatus::NeedsTrust { .. } => "Unknown host key: confirm it to connect".into(),
-        HostStatus::Installing { step } => format!("Setting up pi: {step}…").into(),
-        HostStatus::KeyChanged => "The host key has changed: check it to connect".into(),
+        HostStatus::Idle => widgets::i18n::t("Not connected").into(),
+        HostStatus::Connecting => widgets::i18n::t("Connecting…").into(),
+        HostStatus::Connected => widgets::i18n::t("Connected").into(),
+        HostStatus::NeedsTrust { .. } => {
+            widgets::i18n::t("Unknown host key: confirm it to connect").into()
+        }
+        HostStatus::Installing { step } => {
+            widgets::i18n::tf("Setting up pi: {}…", &[&step.to_string().as_str()]).into()
+        }
+        HostStatus::KeyChanged => widgets::i18n::t("The host key has changed: check it to connect").into(),
         HostStatus::MissingPi { error: None } => {
-            "Connected; pi will be installed when you use it".into()
+            widgets::i18n::t("Connected; pi will be installed when you use it").into()
         }
         HostStatus::MissingPi { error: Some(error) } => error.clone(),
         HostStatus::Failed(message) => message.clone(),

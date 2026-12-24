@@ -174,7 +174,7 @@ pub fn control(
         None => Box::new(move || {
             use fileshare::local;
             let program = local::Program::this_app().map_err(|error| error.to_string())?;
-            let base = local::base_dir().ok_or("there is no home folder")?;
+            let base = local::base_dir().ok_or(widgets::i18n::t("there is no home folder"))?;
             match action {
                 FileshareAction::Stop => {
                     local::stop_server(&base);
@@ -213,23 +213,27 @@ pub fn control(
 pub fn summary(look: Option<&Look>, connected: bool, projects: usize) -> String {
     let shared = match projects {
         0 => String::new(),
-        1 => " · 1 project".to_owned(),
-        n => format!(" · {n} projects"),
+        1 => widgets::i18n::t(" · 1 project"),
+        n => widgets::i18n::tf(" · {} projects", &[&n.to_string().as_str()]),
     };
     match look {
         // What was found before it disconnected still holds.
         _ if !connected && !matches!(look, Some(Look::Found(_))) => {
             if projects == 0 {
-                "Connect to see whether file sharing runs here".to_owned()
+                widgets::i18n::t("Connect to see whether file sharing runs here")
             } else {
-                format!("Not connected{shared}")
+                format!("{}{shared}", widgets::i18n::t("Not connected"))
             }
         }
-        None | Some(Look::Looking) => "Looking…".to_owned(),
-        Some(Look::Failed(error)) => format!("Couldn't ask: {error}"),
-        Some(Look::Found(None)) => "File sharing isn't set up here".to_owned(),
+        None | Some(Look::Looking) => widgets::i18n::t("Looking…"),
+        Some(Look::Failed(error)) => widgets::i18n::tf("Couldn't ask: {}", &[&error.as_str()]),
+        Some(Look::Found(None)) => widgets::i18n::t("File sharing isn't set up here"),
         Some(Look::Found(Some(status))) => {
-            let state = if status.running { "Running" } else { "Paused" };
+            let state = if status.running {
+                widgets::i18n::t("Running")
+            } else {
+                widgets::i18n::t("Paused")
+            };
             let folder = if status.folder.is_empty() {
                 String::new()
             } else {

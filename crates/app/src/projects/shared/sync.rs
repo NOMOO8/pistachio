@@ -255,7 +255,10 @@ fn synced(results: Vec<Outcome>, cx: &mut App) {
                 // Said once, when the project starts failing; the sidebar shows it until a
                 // round succeeds.
                 if new && let Some(project) = cx.global::<Projects>().get(&id) {
-                    let text = format!("Couldn't sync \"{}\": {problem}", project.name);
+                    let text = widgets::i18n::tf(
+                        "Couldn't sync \"{}\": {}",
+                        &[&project.name.as_str(), &problem.as_str()],
+                    );
                     notify(cx, Notification::warning(text));
                 }
             }
@@ -272,9 +275,9 @@ fn synced(results: Vec<Outcome>, cx: &mut App) {
 /// Why a sync round failed, said plainly.
 pub(super) fn sync_problem(error: &anyhow::Error) -> String {
     if google::is_signed_out(error) {
-        "Google signed you out. Sign in again to sync.".into()
+        widgets::i18n::t("Google signed you out. Sign in again to sync.")
     } else if google::is_unreachable(error) {
-        "Can't reach Google Drive. Pistachio keeps trying.".into()
+        widgets::i18n::t("Can't reach Google Drive. Pistachio keeps trying.")
     } else {
         friendly(error)
     }

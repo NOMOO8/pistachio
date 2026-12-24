@@ -220,7 +220,9 @@ pub(crate) fn markdown_view(state: &Entity<TextViewState>) -> TextView {
                     block.lang().filter(|lang| !lang.is_empty()),
                     |this, lang| this.child(div().pl_1().text_xs().text_color(muted).child(lang)),
                 )
-                .child(widgets::CopyButton::new("copy", block.code()).tooltip("Copy code"))
+                .child(
+                    widgets::CopyButton::new("copy", block.code()).tooltip(widgets::i18n::t("Copy code")),
+                )
         })
 }
 

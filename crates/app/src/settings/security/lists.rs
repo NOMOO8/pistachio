@@ -215,6 +215,7 @@ pub(super) fn remove_button(id: SharedString, what: String, cx: &App) -> Statefu
         .hover(move |style| style.bg(red.opacity(0.14)))
         .child(Icon::from(AppIcon::Trash).small().text_color(red))
         .tooltip(move |window, cx| {
-            component::tooltip::Tooltip::new(format!("Remove {what}")).build(window, cx)
+            component::tooltip::Tooltip::new(widgets::i18n::tf("Remove {}", &[&what.as_str()]))
+                .build(window, cx)
         })
 }

@@ -14,7 +14,7 @@ use widgets::{AppIcon, FadingText, QuietButton as _};
 
 pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
     let weak = weak.clone();
-    SettingPage::new("Projects & file sharing")
+    SettingPage::new(widgets::i18n::t("Projects & file sharing"))
         .icon(AppIcon::Share)
         .topics([
             "collaborate",
@@ -49,12 +49,12 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
             "OneDrive",
             "Dropbox",
         ])
-        .description(
+        .description(widgets::i18n::t(
             "Shared projects keep their files on a device of yours, or in your Google Drive.",
-        )
+        ))
         .group(
             SettingGroup::new()
-                .title("On your devices")
+                .title(widgets::i18n::t("On your devices"))
                 .about("This computer and your saved SSH connections, with file sharing on or off.")
                 .topics([
                     "ssh",
@@ -80,7 +80,7 @@ pub(super) fn page(weak: &WeakEntity<SettingsView>) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Google Drive")
+                .title(widgets::i18n::t("Google Drive"))
                 .search_title("Google account")
                 .about(super::view::GOOGLE_ACCOUNT_ABOUT)
                 .keywords([
@@ -116,7 +116,7 @@ fn servers(weak: &WeakEntity<SettingsView>, cx: &mut App) -> AnyElement {
     cx.defer(|cx| FileServers::ask_all(cx, false));
     let hosts = crate::hosts::hosts(cx);
     let places: Vec<(Place, String, bool)> =
-        std::iter::once((None, "This computer".to_owned(), true))
+        std::iter::once((None, widgets::i18n::t("This computer"), true))
             .chain(hosts.read(cx).hosts().iter().map(|host| {
                 let connected = hosts.read(cx).status(&host.id).is_connected();
                 (Some(host.id.clone()), host.label.clone(), connected)
@@ -139,7 +139,11 @@ fn servers(weak: &WeakEntity<SettingsView>, cx: &mut App) -> AnyElement {
                 Button::new("file-sharing-refresh")
                     .form_other(cx)
                     .icon(Icon::from(IconName::Redo).text_color(accent))
-                    .label(if looking { "Looking…" } else { "Refresh" })
+                    .label(if looking {
+                        widgets::i18n::t("Looking…")
+                    } else {
+                        widgets::i18n::t("Refresh")
+                    })
                     .on_click(|_, _, cx| FileServers::ask_all(cx, true)),
             ),
         )
@@ -160,11 +164,13 @@ fn server_row(
     let projects = projects_at(cx, &place);
     let line = summary(look.as_ref(), connected, projects.len());
     let (light, state) = match &look {
-        Some(Look::Found(Some(found))) if found.running => (Some(palette.success), "Running"),
-        Some(Look::Found(Some(_))) => (Some(muted), "Paused"),
-        Some(Look::Found(None)) => (None, ""),
-        Some(Look::Failed(_)) => (Some(palette.error), "Unreachable"),
-        Some(Look::Looking) | None => (None, ""),
+        Some(Look::Found(Some(found))) if found.running => {
+            (Some(palette.success), widgets::i18n::t("Running"))
+        }
+        Some(Look::Found(Some(_))) => (Some(muted), widgets::i18n::t("Paused")),
+        Some(Look::Found(None)) => (None, String::new()),
+        Some(Look::Failed(_)) => (Some(palette.error), widgets::i18n::t("Unreachable")),
+        Some(Look::Looking) | None => (None, String::new()),
     };
     let folder = match &look {
         Some(Look::Found(Some(found))) if place.is_none() => Some(found.folder.clone()),

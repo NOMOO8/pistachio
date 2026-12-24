@@ -41,7 +41,7 @@ pub(super) fn render_group(group: &Group, cx: &RowContext<'_>) -> AnyElement {
     };
     let mut detail = plural(tools.len(), "step");
     if failed > 0 {
-        let _ = write!(detail, ", {failed} failed");
+        let _ = write!(detail, "{}", widgets::i18n::tf(", {} failed", &[&failed.to_string()]));
     }
 
     let header = h_flex()
@@ -65,7 +65,11 @@ pub(super) fn render_group(group: &Group, cx: &RowContext<'_>) -> AnyElement {
                         .flex_none()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(cx.muted)
-                        .child(if active { "Exploring" } else { "Explored" }),
+                        .child(if active {
+                            widgets::i18n::t("Exploring")
+                        } else {
+                            widgets::i18n::t("Explored")
+                        }),
                 )
                 .child(div().text_color(cx.muted).child(detail))
                 .child(chevron(expanded).text_color(cx.muted)),
@@ -207,7 +211,7 @@ pub(super) fn render_tool(key: BlockKey, tool: &ToolBlock, cx: &RowContext<'_>) 
     // The collapsed preview of a file the tool read is colored like the expanded output.
     let preview_language = tool_language(tool).filter(|_| tool.name == "read");
     let summary: Option<SharedString> = match tool.status {
-        ToolStatus::Streaming | ToolStatus::Pending => Some("Preparing…".into()),
+        ToolStatus::Streaming | ToolStatus::Pending => Some(widgets::i18n::t("Preparing…").into()),
         ToolStatus::Running if !expanded && live_step.is_some() => Some(
             format!(
                 "{} · {}",
@@ -216,8 +220,8 @@ pub(super) fn render_tool(key: BlockKey, tool: &ToolBlock, cx: &RowContext<'_>) 
             )
             .into(),
         ),
-        ToolStatus::Running if output.is_empty() => Some("Running…".into()),
-        ToolStatus::Cancelled => Some("Interrupted".into()),
+        ToolStatus::Running if output.is_empty() => Some(widgets::i18n::t("Running…").into()),
+        ToolStatus::Cancelled => Some(widgets::i18n::t("Interrupted").into()),
         _ if expanded => None,
         // A labelled call reads as what it did; its output shows only when expanded.
         _ if labelled => None,
@@ -415,7 +419,7 @@ pub(super) fn render_tool(key: BlockKey, tool: &ToolBlock, cx: &RowContext<'_>) 
                     .pl(px(15.))
                     .text_xs()
                     .text_color(cx.muted)
-                    .child("(no output)")
+                    .child(widgets::i18n::t("(no output)"))
                     .into_any_element(),
             };
             this.when(!tool.nested.is_empty(), |this| {
@@ -445,19 +449,21 @@ pub(super) fn output_limit_note(model_id: &str, cx: &RowContext<'_>) -> AnyEleme
         .map_or_default(|tokens| format!(" ({} tokens)", crate::models::dialog::grouped(tokens)));
     let model = model.filter(|model| pi_config::providers::built_in(&model.provider).is_none());
     let text = if model.is_some() {
-        format!(
-            "The model ran out of room for its answer: it hit its longest answer{limit}. \
-             Raise it in the model's settings, then ask again."
+        widgets::i18n::tf(
+            "The model ran out of room for its answer: it hit its longest answer{}. Raise it in \
+             the model's settings, then ask again.",
+            &[&limit],
         )
     } else {
-        format!(
-            "The model ran out of room for its answer: it hit its longest answer{limit}. \
-             Ask for less at a time, or lower the thinking level."
+        widgets::i18n::tf(
+            "The model ran out of room for its answer: it hit its longest answer{}. Ask for \
+             less at a time, or lower the thinking level.",
+            &[&limit],
         )
     };
     let button = model.map(|model| {
         Button::new(SharedString::from(format!("output-limit-{}", cx.row)))
-            .label("Raise the longest answer…")
+            .label(widgets::i18n::t("Raise the longest answer…"))
             .xsmall()
             .outline()
             .on_click(move |_, window, cx| {
@@ -511,9 +517,9 @@ fn sandbox_footer(tool: &ToolBlock, cx: &RowContext<'_>) -> Option<AnyElement> {
     });
     let allow = folders.into_iter().enumerate().map(|(index, offer)| {
         let label = if offer.write {
-            format!("Allow changes in {}", offer.path)
+            widgets::i18n::tf("Allow changes in {}", &[&offer.path])
         } else {
-            format!("Allow reading {}", offer.path)
+            widgets::i18n::tf("Allow reading {}", &[&offer.path])
         };
         Button::new(SharedString::from(format!(
             "sandbox-allow-{}-{index}",
@@ -540,7 +546,7 @@ fn sandbox_footer(tool: &ToolBlock, cx: &RowContext<'_>) -> Option<AnyElement> {
                 h_flex()
                     .gap_1()
                     .child(Icon::from(AppIcon::ShieldCheck).xsmall())
-                    .child("Blocked by the sandbox"),
+                    .child(widgets::i18n::t("Blocked by the sandbox")),
             )
             .children(allow)
             .child(
@@ -548,7 +554,7 @@ fn sandbox_footer(tool: &ToolBlock, cx: &RowContext<'_>) -> Option<AnyElement> {
                     "sandbox-settings-{}",
                     tool.call_id
                 )))
-                .label("Sandboxing & Security settings…")
+                .label(widgets::i18n::t("Sandboxing & Security settings…"))
                 .xsmall()
                 .ghost()
                 .on_click(|_, window, cx| {

@@ -65,7 +65,10 @@ fn page(id: SharedString, file: &AttachedFile, dir: &std::path::Path, cx: &App) 
                 Some(path) => viewers::text::open(path, window, cx),
                 None => {
                     window.push_notification(
-                        format!("{name} is not where it was attached from."),
+                        widgets::i18n::tf(
+                            "{} is not where it was attached from.",
+                            &[&name.to_string()],
+                        ),
                         cx,
                     );
                 }

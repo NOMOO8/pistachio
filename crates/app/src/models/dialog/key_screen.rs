@@ -34,7 +34,7 @@ impl KeyScreen {
         let key = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Paste your API key")
+                .placeholder(widgets::i18n::t("Paste your API key"))
                 .default_value(key.unwrap_or_default())
         });
         key.update(cx, |key, cx| key.focus(window, cx));
@@ -75,7 +75,7 @@ impl ModelsDialog {
             return;
         }
         if key.is_empty() {
-            screen.error = Some("Enter the key.".into());
+            screen.error = Some(widgets::i18n::t("Enter the key.").into());
             cx.notify();
             return;
         }
@@ -125,11 +125,11 @@ impl ModelsDialog {
         match file.set_key(provider.id, key) {
             Ok(()) => {
                 let note = if key.is_empty() {
-                    format!("Removed the key of {}.", provider.label)
+                    widgets::i18n::tf("Removed the key of {}.", &[&provider.label])
                 } else {
-                    format!(
+                    widgets::i18n::tf(
                         "{} is connected. Its models are in the model menu.",
-                        provider.label
+                        &[&provider.label],
                     )
                 };
                 self.save(file.to_text(), None, Some(note.into()), cx);
@@ -169,7 +169,7 @@ impl ModelsDialog {
                         .quiet(cx)
                         .small()
                         .icon(IconName::ExternalLink)
-                        .label("Get a key")
+                        .label(widgets::i18n::t("Get a key"))
                         .tooltip(url)
                         .on_click(move |_, _, cx| cx.open_url(url)),
                 )
@@ -182,8 +182,8 @@ impl ModelsDialog {
                             .quiet(cx)
                             .small()
                             .icon(IconName::CircleUser)
-                            .label(format!("Sign in with {with}"))
-                            .tooltip("Opens pi's /login in the terminal")
+                            .label(widgets::i18n::tf("Sign in with {}", &[&with]))
+                            .tooltip(widgets::i18n::t("Opens pi's /login in the terminal"))
                             .on_click(cx.listener(|_, _, _, cx| {
                                 cx.emit(ModelsDialogEvent::SignIn(provider.id.to_owned()));
                             })),
@@ -191,15 +191,15 @@ impl ModelsDialog {
                 },
             );
         let action = if screen.checking {
-            "Checking…"
+            widgets::i18n::t("Checking…")
         } else if self.saving {
-            "Saving…"
+            widgets::i18n::t("Saving…")
         } else if screen.unchecked.is_some() {
-            "Save anyway"
+            widgets::i18n::t("Save anyway")
         } else if screen.saved {
-            "Save"
+            widgets::i18n::t("Save")
         } else {
-            "Connect"
+            widgets::i18n::t("Connect")
         };
         let busy = screen.checking || self.saving;
         v_flex()
@@ -209,7 +209,7 @@ impl ModelsDialog {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(label("API key", cx))
+                    .child(label(widgets::i18n::t("API key"), cx))
                     .child(Input::new(&screen.key).mask_toggle().aria_label("API key")),
             )
             .child(links)
@@ -243,7 +243,7 @@ impl ModelsDialog {
                             div().debug_selector(|| "remove-key".into()).child(
                                 Button::new("remove-key")
                                     .form_danger(cx)
-                                    .label("Remove key")
+                                    .label(widgets::i18n::t("Remove key"))
                                     .disabled(busy)
                                     .on_click(cx.listener(|this, _, _, cx| this.write_key("", cx))),
                             ),

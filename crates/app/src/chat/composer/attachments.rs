@@ -65,7 +65,7 @@ impl Composer {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Attach".into()),
+            prompt: Some(widgets::i18n::t("Attach").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = paths.await else {
@@ -294,7 +294,7 @@ impl Composer {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choose working folder".into()),
+            prompt: Some(widgets::i18n::t("Choose working folder").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await
@@ -346,8 +346,9 @@ impl Composer {
                 .pt_1p5()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(format!(
-                    "{model} can't see pictures: it gets only the text."
+                .child(widgets::i18n::tf(
+                    "{} can't see pictures: it gets only the text.",
+                    &[&model],
                 ))
         });
         v_flex()
@@ -411,7 +412,10 @@ impl Composer {
             Some(path) => pdf_viewer::open(path, window, cx),
             None => {
                 let name = &attachment.name;
-                window.push_notification(format!("{name} is not on this computer."), cx);
+                window.push_notification(
+                    widgets::i18n::tf("{} is not on this computer.", &[&name.to_string()]),
+                    cx,
+                );
             }
         }
     }
@@ -430,7 +434,7 @@ impl Loading {
             extension: marker(&name, None),
             name,
             preview: self.preview.clone(),
-            status: "Reading…".into(),
+            status: widgets::i18n::t("Reading…").into(),
             why: None,
             left_out: false,
             reading: true,
@@ -451,7 +455,7 @@ impl Attachment {
             name: self.name.clone(),
             extension: marker(&self.name, self.image.as_ref()),
             preview: self.preview.clone(),
-            status: remark.unwrap_or_else(|| self.kind()).into(),
+            status: widgets::i18n::t(&(remark.unwrap_or_else(|| self.kind()))).into(),
             why,
             left_out: matches!(self.inline, Some(InlineText::Skipped(_))),
             reading: false,
@@ -486,7 +490,9 @@ impl Attachment {
         match &self.inline {
             Some(InlineText::Skipped(reason)) => (
                 Some("Not included"),
-                Some(format!("It is not included: {reason}.").into()),
+                Some(
+                    widgets::i18n::tf("It is not included: {}.", &[&reason]).into(),
+                ),
             ),
             Some(InlineText::Document(document)) if document.is_cut(room) => (
                 Some("Shortened"),
@@ -527,9 +533,10 @@ fn shortened(bytes: usize) -> String {
         let mb = bytes as f64 / (1024. * 1024.);
         format!("{mb:.1} MB")
     };
-    format!(
-        "It is {size} of text, so the model gets its start and the parts that match your message. \
-         Settings → Document parsing says how much goes whole."
+    widgets::i18n::tf(
+        "It is {} of text, so the model gets its start and the parts that match your message. \
+         Settings → Document parsing says how much goes whole.",
+        &[&size],
     )
 }
 

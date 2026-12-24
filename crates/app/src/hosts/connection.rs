@@ -163,8 +163,11 @@ impl Hosts {
                                 (
                                     HostStatus::MissingPi {
                                         error: Some(
-                                            format!("`{pi}` was not found on {}.", host.label)
-                                                .into(),
+                                            widgets::i18n::tf(
+                                                "`{}` was not found on {}.",
+                                                &[&pi.as_str(), &host.label.as_str()],
+                                            )
+                                            .into(),
                                         ),
                                     },
                                     false,
@@ -216,7 +219,7 @@ impl Hosts {
         cx: &mut AsyncApp,
     ) -> bool {
         let starting = HostStatus::Installing {
-            step: "Preparing".into(),
+            step: widgets::i18n::t("Preparing").into(),
         };
         let current = this.update(cx, |this, cx| {
             this.set_attempt_status(&id, attempt, starting, cx)
@@ -268,11 +271,14 @@ impl Hosts {
                 Ok(probe) => {
                     this.probes.insert(id.clone(), probe);
                     HostStatus::MissingPi {
-                        error: Some("pi was installed but could not be started.".into()),
+                        error: Some(widgets::i18n::t("pi was installed but could not be started.").into()),
                     }
                 }
                 Err(error) => HostStatus::MissingPi {
-                    error: Some(format!("Installing pi failed: {error}").into()),
+                    error: Some(
+                        widgets::i18n::tf("Installing pi failed: {}", &[&error.to_string()])
+                            .into(),
+                    ),
                 },
             };
             let ready = status.is_ready();
@@ -288,7 +294,7 @@ impl Hosts {
     /// lists its sessions. If that fails, pi there uses the host's own models.
     async fn link_then_ready(this: WeakEntity<Self>, id: HostId, attempt: u64, cx: &mut AsyncApp) {
         let step = HostStatus::Installing {
-            step: "Setting up this computer's models".into(),
+            step: widgets::i18n::t("Setting up this computer's models").into(),
         };
         let Ok(Some(link)) = this.update(cx, |this, cx| {
             this.set_attempt_status(&id, attempt, step, cx)
@@ -323,7 +329,10 @@ impl Hosts {
                 }
                 Err(error) => this.set_status(
                     &id,
-                    HostStatus::Failed(format!("Could not remove the old key: {error}").into()),
+                    HostStatus::Failed(
+                        widgets::i18n::tf("Could not remove the old key: {}", &[&error.to_string()])
+                            .into(),
+                    ),
                     cx,
                 ),
             });

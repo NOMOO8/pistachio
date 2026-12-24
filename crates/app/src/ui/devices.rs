@@ -79,7 +79,7 @@ pub fn device_list<T: Clone + 'static>(
                 .py_2()
                 .text_sm()
                 .text_color(muted)
-                .child("Looking for your devices…")
+                .child(widgets::i18n::t("Looking for your devices…"))
                 .into_any_element(),
         ),
         Some(known) => {
@@ -131,13 +131,13 @@ pub fn device_list<T: Clone + 'static>(
             .text_sm()
             .text_color(blue)
             .child(Icon::new(IconName::Plus).small().text_color(blue))
-            .child("Add device")
+            .child(widgets::i18n::t("Add device"))
             .on_click(move |_, window, cx| on_add(window, cx))
             .into_any_element(),
     );
     v_flex()
         .gap_1p5()
-        .child(div().text_xs().text_color(muted).child("Your devices"))
+        .child(div().text_xs().text_color(muted).child(widgets::i18n::t("Your devices")))
         .child(
             v_flex()
                 .border_1()

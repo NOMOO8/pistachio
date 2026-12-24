@@ -274,7 +274,7 @@ impl FileshareDialog {
         ) {
             Ok(limits) => limits,
             Err(error) => {
-                setup.error = Some(error.into());
+                setup.error = Some(widgets::i18n::t(&(error)).into());
                 cx.notify();
                 return;
             }
@@ -292,9 +292,9 @@ impl FileshareDialog {
         };
         setup.step = Some(
             if host.is_some() {
-                "Connecting"
+                widgets::i18n::t("Connecting")
             } else {
-                "Starting file sharing"
+                widgets::i18n::t("Starting file sharing")
             }
             .into(),
         );
@@ -384,7 +384,7 @@ impl FileshareDialog {
                     .quiet(cx)
                     .small()
                     .icon(IconName::ArrowLeft)
-                    .accessibility_label("Back")
+                    .accessibility_label(widgets::i18n::t("Back"))
                     .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
             )
             .child(
@@ -397,7 +397,7 @@ impl FileshareDialog {
     }
 
     fn render_start(&self, cx: &mut Context<Self>) -> AnyElement {
-        let card = |id: &'static str, icon: AppIcon, title, detail: &'static str, next| {
+        let card = |id: &'static str, icon: AppIcon, title, detail: String, next| {
             div().w(relative(0.49)).child(
                 choice_card(id.to_owned(), icon, title, detail.into(), None, false, cx).on_click(
                     cx.listener(move |this, _, window, cx| {
@@ -419,15 +419,15 @@ impl FileshareDialog {
                     .child(card(
                         "fileshare-this",
                         AppIcon::Server,
-                        "This device",
-                        "Where Pistachio runs",
+                        widgets::i18n::t("This device"),
+                        widgets::i18n::t("Where Pistachio runs"),
                         false,
                     ))
                     .child(card(
                         "fileshare-other",
                         AppIcon::Globe,
-                        "Another device",
-                        "One of your devices",
+                        widgets::i18n::t("Another device"),
+                        widgets::i18n::t("One of your devices"),
                         true,
                     )),
             )
@@ -451,7 +451,7 @@ impl FileshareDialog {
         });
         v_flex()
             .gap_3()
-            .child(Self::render_top("Another device", cx))
+            .child(Self::render_top(widgets::i18n::t("Another device"), cx))
             .child(device_list(
                 self.known.as_deref(),
                 |device| device.label.clone(),
@@ -472,11 +472,13 @@ impl FileshareDialog {
         let theme = cx.theme();
         let (muted, foreground) = (theme.muted_foreground, theme.foreground);
         let palette = widgets::theme::palette(cx);
-        let (light, state): (Hsla, &str) = match &setup.reach {
-            None => (muted, "Checking the device…"),
-            Some(Ok(Some(status))) if status.running => (palette.success, "File sharing runs"),
-            Some(Ok(_)) => (palette.success, "Device online"),
-            Some(Err(_)) => (palette.error, "Device offline"),
+        let (light, state): (Hsla, String) = match &setup.reach {
+            None => (muted, widgets::i18n::t("Checking the device…")),
+            Some(Ok(Some(status))) if status.running => {
+                (palette.success, widgets::i18n::t("File sharing runs"))
+            }
+            Some(Ok(_)) => (palette.success, widgets::i18n::t("Device online")),
+            Some(Err(_)) => (palette.error, widgets::i18n::t("Device offline")),
         };
         let status = h_flex()
             .flex_none()
@@ -516,7 +518,7 @@ impl FileshareDialog {
             .justify_between()
             .text_sm()
             .text_color(foreground)
-            .child("Start when the device starts")
+            .child(widgets::i18n::t("Start when the device starts"))
             .child(widgets::hover_switch(
                 "fileshare-autostart",
                 setup.autostart,
@@ -531,7 +533,7 @@ impl FileshareDialog {
                         });
                     }
                 },
-                Some("Start when the device starts".into()),
+                Some(widgets::i18n::t("Start when the device starts").into()),
                 cx,
             ));
         let action = match &setup.step {
@@ -546,9 +548,9 @@ impl FileshareDialog {
             None => Button::new("fileshare-set-up")
                 .quiet_outline(AppIcon::Server, cx)
                 .label(match &setup.reach {
-                    _ if setup.error.is_some() => "Try again",
-                    Some(Ok(Some(_))) => "Save and use this device",
-                    _ => "Set up file sharing",
+                    _ if setup.error.is_some() => widgets::i18n::t("Try again"),
+                    Some(Ok(Some(_))) => widgets::i18n::t("Save and use this device"),
+                    _ => widgets::i18n::t("Set up file sharing"),
                 })
                 .on_click(cx.listener(|this, _, _, cx| this.set_up(cx)))
                 .into_any_element(),
@@ -592,7 +594,7 @@ impl Render for FileshareDialog {
             Screen::Other => self.render_other(cx),
             Screen::AddDevice(add) => v_flex()
                 .gap_3()
-                .child(Self::render_top("Add device", cx))
+                .child(Self::render_top(widgets::i18n::t("Add device"), cx))
                 .child(add.clone())
                 .into_any_element(),
             Screen::Setup(setup) => self.render_setup(setup, cx),
@@ -608,7 +610,7 @@ impl Render for FileshareDialog {
 /// This computer, as a device to keep files on.
 fn this_device() -> Device {
     Device {
-        label: "This device".to_owned(),
+        label: widgets::i18n::t("This device"),
         host: None,
         host_label: None,
         address: "localhost".to_owned(),

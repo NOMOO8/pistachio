@@ -30,7 +30,7 @@ impl CopyButton {
         Self {
             id: id.into(),
             value: value.into(),
-            tooltip: "Copy".into(),
+            tooltip: crate::i18n::t("Copy").into(),
             label: None,
         }
     }
@@ -79,12 +79,12 @@ impl RenderOnce for CopyButton {
             .xsmall()
             .icon(icon)
             .accessibility_label(if copied {
-                "Copied".into()
+                crate::i18n::t("Copied").into()
             } else {
                 self.tooltip.clone()
             })
             .tooltip(if copied {
-                "Copied".into()
+                crate::i18n::t("Copied").into()
             } else {
                 self.tooltip
             })

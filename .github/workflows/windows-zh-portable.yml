@@ -1,0 +1,136 @@
+name: Windows Portable (zh)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish the portable zip to"
+        type: string
+        required: true
+        default: "v0.8.7-zh.1"
+      publish_release:
+        description: "Publish a GitHub Release with the zip"
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-zh-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  windows-portable:
+    name: Build Windows x86_64 portable zip
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        id: cache
+        with:
+          shared-key: release-windows-zh
+      # Same cache guard as upstream release.yml (sherpa-onnx prebuilt libs are not cached).
+      - name: Re-fetch sherpa-onnx libraries the cache dropped
+        shell: bash
+        run: |
+          if ! ls target/sherpa-onnx-prebuilt/*/lib/*sherpa-onnx-c-api* >/dev/null 2>&1; then
+            rm -rf target/sherpa-onnx-prebuilt \
+              target/*/build/sherpa-onnx-sys-* target/*/.fingerprint/sherpa-onnx-sys-* \
+              target/*/*/build/sherpa-onnx-sys-* target/*/*/.fingerprint/sherpa-onnx-sys-*
+          fi
+      - name: Type-check workspace app (fast fail)
+        timeout-minutes: 35
+        shell: bash
+        env:
+          PISTACHIO_GOOGLE_CLIENT_ID: ${{ secrets.PISTACHIO_GOOGLE_CLIENT_ID }}
+          PISTACHIO_GOOGLE_CLIENT_SECRET: ${{ secrets.PISTACHIO_GOOGLE_CLIENT_SECRET }}
+        run: cargo check -p pistachio --locked --all-targets
+      - name: Build release binary
+        timeout-minutes: 75
+        shell: bash
+        env:
+          PISTACHIO_GOOGLE_CLIENT_ID: ${{ secrets.PISTACHIO_GOOGLE_CLIENT_ID }}
+          PISTACHIO_GOOGLE_CLIENT_SECRET: ${{ secrets.PISTACHIO_GOOGLE_CLIENT_SECRET }}
+        run: script/ci-build.sh --release --locked
+      - name: Build report
+        if: always()
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: script/ci-build.sh --report
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-log-windows-zh
+          path: target/ci-logs
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run i18n and structure tests
+        shell: bash
+        run: |
+          cargo test -p widgets --release --locked i18n
+          cargo test -p pistachio --release --locked --test layers --test docs
+      - name: Package portable zip
+        id: pkg
+        shell: bash
+        run: |
+          version="$(python -c "import re; s=open('Cargo.toml', encoding='utf-8').read(); print(re.search(r'^version = \"(.+)\"', s, re.M).group(1))")"
+          dir="pistachio-${version}-windows-x86_64-zh"
+          mkdir -p "$dir"
+          cp target/release/pistachio.exe "$dir/"
+          cp README.md LICENSE-MIT LICENSE-APACHE "$dir/"
+          python script/third-party-licenses.py x86_64-pc-windows-msvc > "$dir/THIRD-PARTY-LICENSES.txt"
+          DIR="$dir" python -c "import os, pathlib; d = pathlib.Path(os.environ['DIR']); (d / 'README-zh-CN.txt').write_text('\n'.join([
+              'Pistachio 简体中文 Windows 便携版',
+              '=================================',
+              '',
+              '1. 便携运行：解压后双击 pistachio.exe 即可运行，无需安装。运行前请确保本机已安装并配置好 pi（与原版 Pistachio 相同）。',
+              '2. 界面语言：默认“跟随系统”，中文 Windows 会自动显示简体中文。也可在 Settings → General → Language 手动选择“简体中文”，立即生效。',
+              '3. 已修复：Windows 顶栏内按钮（隐藏侧边栏、设置页 Back 返回等）鼠标点击无响应的问题（上游 issue #119）。',
+              '4. 本构建来自个人 fork 的 GitHub Actions 云端编译，仅供自用测试，非官方发布版。',
+          ]) + '\n', encoding='utf-8')"
+          zip_file="${dir}.zip"
+          7z a -tzip "$zip_file" "$dir" > /dev/null
+          ls -lh "$zip_file"
+          echo "zip_file=${zip_file}" >> "$GITHUB_OUTPUT"
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pistachio-windows-x86_64-zh-portable
+          path: ${{ steps.pkg.outputs.zip_file }}
+          retention-days: 14
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish_release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ steps.pkg.outputs.version }}
+          ZIP_FILE: ${{ steps.pkg.outputs.zip_file }}
+        run: |
+          python -c "import pathlib; pathlib.Path('release-notes.md').write_text('\n'.join([
+              '基于 seba2390/pistachio v0.8.7 的个人 fork 构建（Windows x86_64 便携 zip）：',
+              '',
+              '- **修复 #119**：Windows 自定义顶栏（WindowDrag）内按钮（隐藏侧边栏、设置页返回等）鼠标点击无效的问题。通过补丁 gpui-pre-windows 在非客户区鼠标按下时同时检查 default_prevented 实现，保留原生标题栏拖动。',
+              '- **简体中文界面**：Settings → General → Language 可选“跟随系统 / English / 简体中文”，默认跟随系统语言；覆盖侧边栏、顶栏、设置页、模型对话框、聊天、菜单、提示等界面文案。',
+              '- **便携版**：解压后运行 pistachio.exe 即可（无需 Inno Setup 安装）。',
+              '',
+              '注：GitHub Actions 自动构建产物，未签名，首次运行 SmartScreen 可能提示，请自行判断是否信任。',
+          ]) + '\n', encoding='utf-8')"
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$ZIP_FILE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Pistachio ${VERSION} 简体中文 Windows 便携版" \
+            --notes-file release-notes.md

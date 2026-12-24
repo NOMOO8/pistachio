@@ -150,7 +150,7 @@ impl Models {
     /// "this device", or the device's name.
     fn place(&self, cx: &App) -> String {
         match self {
-            Self::Here(_) => "this device".to_owned(),
+            Self::Here(_) => widgets::i18n::t("this device"),
             Self::There(models) => models.read(cx).label().to_owned(),
         }
     }
@@ -271,7 +271,7 @@ impl ModelsDialog {
     pub(super) fn render_hosted(&self, cx: &mut Context<Self>) -> AnyElement {
         let this_detail: SharedString = match self.place.as_ref().map(|place| &place.pi) {
             Some(PiPlace::Remote { label, .. }) => format!("{label}, where pi runs").into(),
-            _ => "Where Pistachio runs".into(),
+            _ => widgets::i18n::t("Where Pistachio runs").into(),
         };
         let device_card = |device: Device, icon: AppIcon, title, detail: SharedString| {
             let selector = match device {
@@ -301,39 +301,47 @@ impl ModelsDialog {
             .child(device_card(
                 Device::This,
                 AppIcon::Server,
-                "This device",
+                widgets::i18n::t("This device"),
                 this_detail,
             ))
             .child(device_card(
                 Device::Other,
                 AppIcon::Globe,
-                "Another device",
-                "Your devices, or by address".into(),
+                widgets::i18n::t("Another device"),
+                widgets::i18n::t("Your devices, or by address").into(),
             ));
         // Each choice opens a page of its own; Back goes to the one before.
         let (title, body) = match (self.device, self.this_way) {
             (None, _) => (
-                "Locally hosted model",
+                widgets::i18n::t("Locally hosted model"),
                 v_flex()
                     .gap_3()
                     .child(devices)
                     .child(label(
-                        "Ollama, LM Studio, llama.cpp, MLX, vLLM, Jan, Docker Model Runner, or \
-                         any server that speaks OpenAI's, Anthropic's or Gemini's API.",
+                        widgets::i18n::t(
+                            "Ollama, LM Studio, llama.cpp, MLX, vLLM, Jan, Docker Model Runner, or \
+                             any server that speaks OpenAI's, Anthropic's or Gemini's API.",
+                        ),
                         cx,
                     ))
                     .into_any_element(),
             ),
-            (Some(Device::Other), _) => ("Another device", self.render_other_device(cx)),
-            (Some(Device::This), None) => ("This device", self.render_ways(cx).into_any_element()),
+            (Some(Device::Other), _) => (
+                widgets::i18n::t("Another device"),
+                self.render_other_device(cx),
+            ),
+            (Some(Device::This), None) => (
+                widgets::i18n::t("This device"),
+                self.render_ways(cx).into_any_element(),
+            ),
             (Some(Device::This), Some(Way::Attach)) if !self.suggests_models() => {
-                ("This device", self.render_attach(cx))
+                (widgets::i18n::t("This device"), self.render_attach(cx))
             }
             (Some(Device::This), Some(Way::Attach)) => {
-                ("Attach to existing model", self.render_attach(cx))
+                (widgets::i18n::t("Attach to existing model"), self.render_attach(cx))
             }
             (Some(Device::This), Some(Way::Deploy)) => (
-                "Deploy new model",
+                widgets::i18n::t("Deploy new model"),
                 match crate::models::local::local_models(cx) {
                     Some(models) => self.render_deploy(&Models::Here(models), cx),
                     None => div().into_any_element(),
@@ -380,14 +388,20 @@ impl ModelsDialog {
                     .child(way_card(
                         Way::Attach,
                         AppIcon::Plug,
-                        "Attach to existing model",
+                        widgets::i18n::t("Attach to existing model"),
                     ))
-                    .child(way_card(Way::Deploy, AppIcon::Download, "Deploy new model")),
+                    .child(way_card(
+                        Way::Deploy,
+                        AppIcon::Download,
+                        widgets::i18n::t("Deploy new model"),
+                    )),
             )
             .child(label(
-                "Attach connects to a server that already runs here, like Ollama or LM Studio. \
-                 Deploy looks at this device's hardware, suggests models that run well on it, \
-                 and downloads and runs the one you pick.",
+                widgets::i18n::t(
+                    "Attach connects to a server that already runs here, like Ollama or LM Studio. \
+                     Deploy looks at this device's hardware, suggests models that run well on it, \
+                     and downloads and runs the one you pick.",
+                ),
                 cx,
             ))
     }
@@ -396,7 +410,7 @@ impl ModelsDialog {
     fn render_attach(&self, cx: &mut Context<Self>) -> AnyElement {
         let port = v_flex()
             .gap_1p5()
-            .child(label("Another server on this device", cx))
+            .child(label(widgets::i18n::t("Another server on this device"), cx))
             .child(
                 h_flex()
                     .gap_2()

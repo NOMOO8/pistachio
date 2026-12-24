@@ -80,7 +80,8 @@ impl ChatView {
     /// Opens the find bar (or focuses it again) with its text selected.
     pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.find.is_none() {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find in chat"));
+            let input =
+                cx.new(|cx| InputState::new(window, cx).placeholder(widgets::i18n::t("Find in chat")));
             let subscription =
                 cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
                     match event {
@@ -522,9 +523,9 @@ impl ChatView {
         let theme = cx.theme();
         let label = match (find.current, find.matches.len()) {
             _ if find.query.trim().is_empty() => String::new(),
-            (_, 0) => "No results".to_owned(),
-            (Some(ix), total) => format!("{} of {total}", ix + 1),
-            (None, total) => format!("{total} found"),
+            (_, 0) => widgets::i18n::t("No results"),
+            (Some(ix), total) => widgets::i18n::tf("{} of {}", &[&(ix + 1).to_string(), &total.to_string()]),
+            (None, total) => widgets::i18n::tf("{} found", &[&total.to_string()]),
         };
         let has_matches = !find.matches.is_empty();
         Some(
@@ -567,9 +568,9 @@ impl ChatView {
                         .xsmall()
                         .disabled(!has_matches)
                         .tooltip(if cfg!(target_os = "macos") {
-                            "Previous match (⇧Enter, ⌘⇧G)"
+                            widgets::i18n::t("Previous match (⇧Enter, ⌘⇧G)")
                         } else {
-                            "Previous match (Shift+Enter, Ctrl+Shift+G)"
+                            widgets::i18n::t("Previous match (Shift+Enter, Ctrl+Shift+G)")
                         })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.find_step(false, window, cx);
@@ -583,9 +584,9 @@ impl ChatView {
                         .xsmall()
                         .disabled(!has_matches)
                         .tooltip(if cfg!(target_os = "macos") {
-                            "Next match (Enter, ⌘G)"
+                            widgets::i18n::t("Next match (Enter, ⌘G)")
                         } else {
-                            "Next match (Enter, Ctrl+G)"
+                            widgets::i18n::t("Next match (Enter, Ctrl+G)")
                         })
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.find_step(true, window, cx);
@@ -597,7 +598,7 @@ impl ChatView {
                         .accessibility_label("Close find")
                         .ghost()
                         .xsmall()
-                        .tooltip("Close (Esc)")
+                        .tooltip(widgets::i18n::t("Close (Esc)"))
                         .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
                 )
                 .into_any_element(),

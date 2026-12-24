@@ -12,6 +12,7 @@ mod drag;
 mod fading_text;
 pub mod google_button;
 mod hover_switch;
+pub mod i18n;
 mod icons;
 pub mod knob;
 pub mod list;

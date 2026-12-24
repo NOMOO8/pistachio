@@ -86,20 +86,20 @@ pub(super) fn meter(mode: Mode, tools: &[(&Tool, Offer)], colors: &[Hsla], cx: &
                 .text_2xl()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.foreground)
-                .child(format!("≈ {}", tokens(always))),
+                .child(widgets::i18n::tf("≈ {}", &[&tokens(always).as_str()])),
         )
         .child(
             div()
                 .text_sm()
                 .text_color(muted)
-                .child("tokens with every message"),
+                .child(widgets::i18n::t("tokens with every message")),
         );
     let detail = if sometimes > 0 && mode == Mode::Chat {
-        format!("≈ {} with web search on", tokens(always + sometimes))
+        widgets::i18n::tf("≈ {} with web search on", &[&tokens(always + sometimes).as_str()])
     } else if sometimes > 0 {
-        format!("≈ {} with the sandbox on", tokens(always + sometimes))
+        widgets::i18n::tf("≈ {} with the sandbox on", &[&tokens(always + sometimes).as_str()])
     } else {
-        format!("{} characters", thousands(always))
+        widgets::i18n::tf("{} characters", &[&thousands(always).as_str()])
     };
     v_flex()
         .w_full()
@@ -121,9 +121,10 @@ pub(super) fn meter(mode: Mode, tools: &[(&Tool, Offer)], colors: &[Hsla], cx: &
         )
         .child(bar)
         .child(legend)
-        .child(div().text_xs().text_color(muted).child(format!(
+        .child(div().text_xs().text_color(muted).child(widgets::i18n::tf(
             "Counted from the text pi sends for each tool (description, parameters and \
-             guidelines), at about {CHARS_PER_TOKEN} characters a token."
+             guidelines), at about {} characters a token.",
+            &[&CHARS_PER_TOKEN.to_string().as_str()],
         )))
         .into_any_element()
 }

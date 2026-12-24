@@ -120,8 +120,8 @@ impl ChatView {
                         .session
                         .read(cx)
                         .display_title()
-                        .unwrap_or_else(|| "A background chat".to_owned());
-                    format!("{title}: {message}")
+                        .unwrap_or_else(|| widgets::i18n::t("A background chat"));
+                    widgets::i18n::tf("{}: {}", &[&title, &message])
                 };
                 let notification = match kind {
                     pi_rpc::protocol::NotifyKind::Info => Notification::info(message),

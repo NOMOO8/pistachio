@@ -350,8 +350,8 @@ impl MarkdownPlugin for FileLinkPlugin {
             line: link.line,
         };
         let tip = match link.line {
-            Some(line) => format!("Open {}:{line}", link.path),
-            None => format!("Open {}", link.path),
+            Some(line) => widgets::i18n::tf("Open {}:{}", &[&link.path, &line.to_string()]),
+            None => widgets::i18n::tf("Open {}", &[&link.path]),
         };
         let id = ElementId::Name(
             format!(

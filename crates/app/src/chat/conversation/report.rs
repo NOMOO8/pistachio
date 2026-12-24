@@ -36,7 +36,7 @@ pub fn symbol(id: u64, check: &CheckItem, cx: &App) -> impl IntoElement + use<> 
         .xsmall()
         .icon(Icon::new(icon).text_color(color))
         .accessibility_label(label)
-        .tooltip(label)
+        .tooltip(widgets::i18n::t(&(label)))
         .on_click(move |_, window, cx| open(check.clone(), window, cx))
 }
 
@@ -47,7 +47,7 @@ pub fn open(check: CheckItem, window: &mut Window, cx: &mut App) {
         } else {
             "This report was not checked"
         };
-        dialog.title(title).w(WIDTH).child(
+        dialog.title(widgets::i18n::t(&(title))).w(WIDTH).child(
             // As tall as what is in it, up to where it scrolls.
             v_flex()
                 .debug_selector(|| "report-check".into())
@@ -70,9 +70,9 @@ fn render_about(about: &AboutReport, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
     let effort = deepsearch::effort::Effort::parse(&about.effort)
         .map_or_else(|| about.effort.clone(), |effort| effort.label().to_owned());
-    let count = |value: u32, label: &str| (value.to_string(), label.to_owned());
+    let count = |value: u32, label: &str| (value.to_string(), widgets::i18n::t(&(label)));
     let tiles = [
-        (effort, "effort".to_owned()),
+        (effort, widgets::i18n::t("effort")),
         count(about.searches, "searches"),
         count(about.pages, "pages read"),
         count(about.sites, "different sites"),
@@ -120,12 +120,19 @@ fn render_about(about: &AboutReport, cx: &App) -> impl IntoElement + use<> {
         .when(about.links.total > 0, |this| {
             let links = &about.links;
             let state = match (links.broken, links.unread) {
-                (0, 0) => "all of them read".to_owned(),
-                (broken, 0) => format!("{broken} broken"),
-                (0, unread) => format!("{unread} not read"),
-                (broken, unread) => format!("{broken} broken, {unread} not read"),
+                (0, 0) => widgets::i18n::t("all of them read"),
+                (broken, 0) => widgets::i18n::tf("{} broken", &[&broken.to_string()]),
+                (0, unread) => widgets::i18n::tf("{} not read", &[&unread.to_string()]),
+                (broken, unread) => widgets::i18n::tf(
+                    "{} broken, {} not read",
+                    &[&broken.to_string(), &unread.to_string()],
+                ),
             };
-            this.child(heading("Links", format!("{}, {state}", links.total), cx))
+            this.child(heading(
+                "Links",
+                widgets::i18n::tf("{}, {}", &[&links.total.to_string(), &state]),
+                cx,
+            ))
         })
         .children(
             about
@@ -144,7 +151,7 @@ fn heading(title: &str, detail: String, cx: &App) -> Div {
             div()
                 .text_sm()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(title.to_owned()),
+                .child(widgets::i18n::t(&(title))),
         )
         .child(
             div()
@@ -198,7 +205,7 @@ fn render_claims(claims: &ClaimCounts, cx: &App) -> impl IntoElement + use<> {
             .child(
                 div()
                     .text_color(cx.theme().muted_foreground)
-                    .child((*label).to_owned()),
+                    .child(widgets::i18n::t(&(label))),
             )
     });
     v_flex()

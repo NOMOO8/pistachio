@@ -134,6 +134,7 @@ fn main() {
         }
         init(cx);
         app::perf::phase("gpui_kit_init");
+        widgets::i18n::apply(settings.ui_language);
         cx.set_global(settings);
         // A clean quit says so: a log that ends without it ended in a crash or a kill.
         cx.on_app_quit(|_| async {

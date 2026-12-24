@@ -106,10 +106,10 @@ pub fn render(tool: &ToolBlock, cx: &CardContext<'_>) -> AnyElement {
         .unwrap_or_default()
         .to_owned();
     let title = match tool.status {
-        ToolStatus::Done => "Made a picture",
-        ToolStatus::Failed => "Could not make the picture",
-        ToolStatus::Cancelled => "Picture stopped",
-        _ => "Making a picture",
+        ToolStatus::Done => widgets::i18n::t("Made a picture"),
+        ToolStatus::Failed => widgets::i18n::t("Could not make the picture"),
+        ToolStatus::Cancelled => widgets::i18n::t("Picture stopped"),
+        _ => widgets::i18n::t("Making a picture"),
     };
     #[allow(clippy::cast_precision_loss)]
     let aspect = if progress.width > 0 && progress.height > 0 {
@@ -177,7 +177,7 @@ pub fn render(tool: &ToolBlock, cx: &CardContext<'_>) -> AnyElement {
         let fraction = progress.fraction();
         let elapsed = format_duration(std::time::Duration::from_millis(progress.elapsed_ms));
         let status = if tool.output.trim().is_empty() {
-            "Starting…".to_owned()
+            widgets::i18n::t("Starting…")
         } else {
             tool.output.trim().to_owned()
         };
@@ -195,7 +195,7 @@ pub fn render(tool: &ToolBlock, cx: &CardContext<'_>) -> AnyElement {
                     .child(elapsed)
                     .child(
                         Button::new("image-card-stop")
-                            .label("Stop")
+                            .label(widgets::i18n::t("Stop"))
                             .ghost()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -267,10 +267,10 @@ fn request(tool: &ToolBlock, prompt: &str, cx: &CardContext<'_>) -> AnyElement {
     };
     let mut facts = Vec::new();
     if let Some(shape) = arg("shape") {
-        facts.push(format!("Shape: {shape}"));
+        facts.push(widgets::i18n::tf("Shape: {}", &[&shape]));
     }
     if let Some(path) = arg("path") {
-        facts.push(format!("Save to: {path}"));
+        facts.push(widgets::i18n::tf("Save to: {}", &[&path]));
     }
     let theme = cx.app.theme();
     v_flex()
@@ -287,13 +287,13 @@ fn request(tool: &ToolBlock, prompt: &str, cx: &CardContext<'_>) -> AnyElement {
                 .gap_2()
                 .text_xs()
                 .text_color(cx.muted)
-                .child(div().flex_1().child("The prompt the model sent"))
+                .child(div().flex_1().child(widgets::i18n::t("The prompt the model sent")))
                 .child(
                     widgets::CopyButton::new(
                         ElementId::Name(format!("{:?}-copy-prompt", cx.id).into()),
                         prompt.to_owned(),
                     )
-                    .tooltip("Copy the prompt"),
+                    .tooltip(widgets::i18n::t("Copy the prompt")),
                 ),
         )
         .child(
@@ -428,7 +428,8 @@ fn finished(
         .cursor_pointer()
         .hover(move |style| style.border_color(hover.opacity(0.8)))
         .tooltip(|window, cx| {
-            component::tooltip::Tooltip::new("Open in the viewer").build(window, cx)
+            component::tooltip::Tooltip::new(widgets::i18n::t("Open in the viewer"))
+                .build(window, cx)
         })
         .on_click(move |_, window, cx| open(&file, window, cx))
         .child(

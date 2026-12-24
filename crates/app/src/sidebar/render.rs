@@ -29,9 +29,9 @@ impl Sidebar {
             .map(|hosted| hosted.device.clone())
             .filter(|device| !device.is_empty());
         let tip = match (mine, device) {
-            (true, Some(device)) => format!("You share “{}” from {device}", project.name),
-            (true, None) => format!("You share “{}”", project.name),
-            (false, _) => format!("You're in “{}”", project.name),
+            (true, Some(device)) => widgets::i18n::tf("You share “{}” from {}", &[&project.name, &device]),
+            (true, None) => widgets::i18n::tf("You share “{}”", &[&project.name]),
+            (false, _) => widgets::i18n::tf("You're in “{}”", &[&project.name]),
         };
         let leave = if mine {
             "Stop sharing"
@@ -59,7 +59,7 @@ impl Sidebar {
             div()
                 .id(label)
                 .role(Role::Tab)
-                .aria_label(label)
+                .aria_label(widgets::i18n::t(&(label)))
                 .aria_selected(selected)
                 .aria_keyshortcuts(shortcut)
                 .flex_1()
@@ -83,8 +83,12 @@ impl Sidebar {
                     }
                 })
                 .tooltip(move |window, cx| {
-                    component::tooltip::Tooltip::new(format!("{label} ({shortcut})"))
-                        .build(window, cx)
+                    component::tooltip::Tooltip::new(format!(
+                        "{} ({})",
+                        widgets::i18n::t(&(label)),
+                        shortcut
+                    ))
+                    .build(window, cx)
                 })
                 .on_click(cx.listener(move |this, _, window, cx| match target {
                     Some(mode) => this.switch_mode(mode, window, cx),
@@ -94,7 +98,7 @@ impl Sidebar {
                     }
                 }))
                 .child(Icon::from(icon).small())
-                .child(label)
+                .child(widgets::i18n::t(&(label)))
                 .relative()
                 .children(widgets::marks::probe(format!(
                     "mode:{}",
@@ -104,7 +108,7 @@ impl Sidebar {
         h_flex()
             .id("mode-switch")
             .role(Role::TabList)
-            .aria_label("Mode")
+            .aria_label(widgets::i18n::t("Mode"))
             .mx_2()
             .mb_2()
             .p_0p5()
@@ -177,8 +181,8 @@ impl Render for Sidebar {
                                 .quiet(cx)
                                 .compact()
                                 .child(widgets::top_bar_icon(IconName::PanelLeftClose))
-                                .accessibility_label("Hide sidebar (⌘B)")
-                                .tooltip("Hide sidebar (⌘B)")
+                                .accessibility_label(widgets::i18n::t("Hide sidebar (⌘B)"))
+                                .tooltip(widgets::i18n::t("Hide sidebar (⌘B)"))
                                 .on_click(
                                     cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::Collapse)),
                                 ),

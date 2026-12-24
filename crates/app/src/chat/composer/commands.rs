@@ -112,7 +112,7 @@ pub fn suggestions(text: &str, pi_commands: &[pi_rpc::protocol::SlashCommand]) -
     let lowercase = query.to_lowercase();
     let builtins = SUPPORTED.iter().map(|(name, description)| Suggestion {
         name: (*name).to_owned(),
-        description: (*description).to_owned(),
+        description: widgets::i18n::t(&(description)),
     });
     let from_pi = pi_commands.iter().map(|command| Suggestion {
         name: command.name.clone(),
@@ -267,9 +267,9 @@ const MODELS_LISTED: usize = 8;
 
 /// The notice for an ambiguous `/model`: the models it could mean, as the ids that select them.
 fn several_models(text: &str, models: &[&Model]) -> String {
-    let mut lines = vec![format!(
+    let mut lines = vec![widgets::i18n::tf(
         "Several models match “{}”. Type more of the name, or one of:",
-        text.trim()
+        &[&text.trim()],
     )];
     lines.extend(
         models
@@ -278,7 +278,10 @@ fn several_models(text: &str, models: &[&Model]) -> String {
             .map(|model| model.qualified_id()),
     );
     if models.len() > MODELS_LISTED {
-        lines.push(format!("… and {} more", models.len() - MODELS_LISTED));
+        lines.push(widgets::i18n::tf(
+            "… and {} more",
+            &[&(models.len() - MODELS_LISTED).to_string()],
+        ));
     }
     lines.join("\n")
 }
@@ -366,8 +369,9 @@ pub fn handle(
             notice(
                 session,
                 NoticeKind::Info,
-                "Shell commands are not available in chat mode. Switch to Code to work in a folder."
-                    .to_owned(),
+                widgets::i18n::t(
+                    "Shell commands are not available in chat mode. Switch to Code to work in a folder.",
+                ),
                 cx,
             );
             CommandOutcome::Keep
@@ -379,7 +383,7 @@ pub fn handle(
                 }
                 _ => "pi is still starting, so the command was kept. Run it again in a moment.",
             };
-            window.push_notification(message, cx);
+            window.push_notification(widgets::i18n::t(&(message)), cx);
             CommandOutcome::Keep
         }
         Parsed::Shell {
@@ -422,7 +426,7 @@ fn builtin(
             notice(
                 session,
                 NoticeKind::Info,
-                format!("Session name: {name}"),
+                widgets::i18n::tf("Session name: {}", &[&name]),
                 cx,
             );
         }
@@ -451,10 +455,11 @@ fn builtin(
         "tree" => notice(
             session,
             NoticeKind::Info,
-            "Branches open as their own sessions in the GUI: use /fork, or Edit, Retry and \
-             Branch from here on a message. Moving within one session's tree is only \
-             available in pi's terminal."
-                .into(),
+            widgets::i18n::t(
+                "Branches open as their own sessions in the GUI: use /fork, or Edit, Retry and \
+                 Branch from here on a message. Moving within one session's tree is only \
+                 available in pi's terminal.",
+            ),
             cx,
         ),
         "copy" => {
@@ -464,7 +469,7 @@ fn builtin(
                 None => notice(
                     session,
                     NoticeKind::Warning,
-                    "No assistant message to copy.".into(),
+                    widgets::i18n::t("No assistant message to copy."),
                     cx,
                 ),
             }
@@ -472,7 +477,10 @@ fn builtin(
         other => notice(
             session,
             NoticeKind::Warning,
-            format!("/{other} is a pi terminal command that the GUI doesn't support yet."),
+            widgets::i18n::tf(
+                "/{} is a pi terminal command that the GUI doesn't support yet.",
+                &[&other],
+            ),
             cx,
         ),
     }
@@ -494,7 +502,10 @@ fn login(
         notice(
             session,
             NoticeKind::Warning,
-            format!("Usage: /{name}, or /{name} <provider> (for example /{name} anthropic)"),
+            widgets::i18n::tf(
+                "Usage: /{}, or /{} <provider> (for example /{} anthropic)",
+                &[&name, &name, &name],
+            ),
             cx,
         );
         return CommandOutcome::Keep;
@@ -503,7 +514,7 @@ fn login(
         let provider = (!args.is_empty()).then(|| args.to_owned());
         window.dispatch_action(Box::new(OpenLogin { logout, provider }), cx);
     } else {
-        notice(session, NoticeKind::Info, CHAT_LOGIN.to_owned(), cx);
+        notice(session, NoticeKind::Info, widgets::i18n::t(&(CHAT_LOGIN)), cx);
     }
     CommandOutcome::Handled
 }
@@ -534,7 +545,7 @@ fn set_thinking(args: &str, session: &Entity<PiSession>, cx: &mut App) -> Comman
     notice(
         session,
         NoticeKind::Warning,
-        format!("Usage: /thinking <{}>", shown.join(", ")),
+        widgets::i18n::tf("Usage: /thinking <{}>", &[&shown.join(", ")]),
         cx,
     );
     CommandOutcome::Keep
@@ -547,8 +558,11 @@ fn set_model(args: &str, session: &Entity<PiSession>, cx: &mut App) -> CommandOu
         match find_model(args, session.models(), session.model()) {
             ModelMatch::One(model) => Ok(model.clone()),
             ModelMatch::Several(models) => Err(several_models(args, &models)),
-            ModelMatch::None if args.is_empty() => Err(MODEL_USAGE.to_owned()),
-            ModelMatch::None => Err(format!("No model matches “{args}”. {MODEL_USAGE}")),
+            ModelMatch::None if args.is_empty() => Err(widgets::i18n::t(&(MODEL_USAGE))),
+            ModelMatch::None => Err(widgets::i18n::tf(
+                "No model matches “{}”. {}",
+                &[&args, &MODEL_USAGE],
+            )),
         }
     };
     match found {
@@ -572,7 +586,7 @@ fn pick_fork(session: &Entity<PiSession>, window: &mut Window, cx: &mut App) {
         notice(
             session,
             NoticeKind::Info,
-            "Wait for the current response to finish before branching.".into(),
+            widgets::i18n::t("Wait for the current response to finish before branching."),
             cx,
         );
         return;
@@ -586,7 +600,7 @@ fn pick_fork(session: &Entity<PiSession>, window: &mut Window, cx: &mut App) {
                 Ok(messages) if messages.is_empty() => notice(
                     &session,
                     NoticeKind::Info,
-                    "There is no earlier message to branch from.".into(),
+                    widgets::i18n::t("There is no earlier message to branch from."),
                     cx,
                 ),
                 Ok(messages) => {
@@ -600,7 +614,7 @@ fn pick_fork(session: &Entity<PiSession>, window: &mut Window, cx: &mut App) {
                         })
                         .collect();
                     open_picker(
-                        "Branch from a message",
+                        &widgets::i18n::t("Branch from a message"),
                         items,
                         move |index, _, cx| {
                             let entry = messages[index].entry_id.clone();
@@ -630,21 +644,23 @@ fn first_line(text: &str) -> String {
 fn session_summary(session: &PiSession) -> String {
     let mut lines = Vec::new();
     if let Some(file) = session.session_file() {
-        lines.push(format!("File: {}", file.display()));
+        lines.push(widgets::i18n::tf("File: {}", &[&file.display().to_string()]));
     }
-    lines.push(format!("Folder: {}", session.cwd().display()));
+    lines.push(widgets::i18n::tf("Folder: {}", &[&session.cwd().display().to_string()]));
     if let Some(model) = session.model() {
-        lines.push(format!("Model: {}", model.qualified_id()));
+        lines.push(widgets::i18n::tf("Model: {}", &[&model.qualified_id()]));
     }
     if let Some((used, window)) = session.context_usage() {
-        lines.push(format!(
+        lines.push(widgets::i18n::tf(
             "Context: {} / {} tokens",
-            transcript::format_tokens(used),
-            transcript::format_tokens(window)
+            &[
+                &transcript::format_tokens(used),
+                &transcript::format_tokens(window),
+            ],
         ));
     }
     if let Some(cost) = session.total_cost() {
-        lines.push(format!("Cost: ${cost:.4}"));
+        lines.push(widgets::i18n::tf("Cost: {}", &[&format!("${cost:.4}")]));
     }
     lines.join("\n")
 }

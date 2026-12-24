@@ -33,9 +33,9 @@ impl ModelsDialog {
                 Button::new("scan-hardware")
                     .icon(Icon::new(IconName::Cpu).text_color(accent))
                     .label(match (facts.is_some(), here) {
-                        (true, _) => "Scan again",
-                        (false, true) => "Scan local hardware",
-                        (false, false) => "Scan its hardware",
+                        (true, _) => widgets::i18n::t("Scan again"),
+                        (false, true) => widgets::i18n::t("Scan local hardware"),
+                        (false, false) => widgets::i18n::t("Scan its hardware"),
                     })
                     .when(facts.is_some(), |button| button.outline().xsmall())
                     .when(facts.is_none(), |button| button.form_other(cx))
@@ -63,15 +63,17 @@ impl ModelsDialog {
                 .gap_3()
                 .child(label(
                     if here {
-                        "Pistachio looks at this device's processor, memory, graphics and free \
-                         disk to suggest models that run well here. Nothing leaves this device."
-                            .to_owned()
+                        widgets::i18n::t(
+                            "Pistachio looks at this device's processor, memory, graphics and free \
+                             disk to suggest models that run well here. Nothing leaves this device.",
+                        )
                     } else {
-                        format!(
-                            "Pistachio looks at {place}'s processor, memory, graphics and free \
+                        widgets::i18n::tf(
+                            "Pistachio looks at {}'s processor, memory, graphics and free \
                              disk over SSH to suggest models that run well there. The model you \
-                             pick is downloaded and run on {place}, and pi reaches it over your \
-                             network."
+                             pick is downloaded and run on {}, and pi reaches it over your \
+                             network.",
+                            &[&place.as_str(), &place.as_str()],
                         )
                     },
                     cx,
@@ -84,7 +86,7 @@ impl ModelsDialog {
                 .child(
                     h_flex()
                         .justify_between()
-                        .child(label(format!("Found on {place}"), cx))
+                        .child(label(widgets::i18n::tf("Found on {}", &[&place]), cx))
                         .child(scan_button),
                 )
                 .child(crate::ui::hardware::render_facts(&facts, cx))
@@ -107,7 +109,7 @@ impl ModelsDialog {
                                 Button::new("suggest-models")
                                     .form_other(cx)
                                     .icon(Icon::from(AppIcon::Sparkles).text_color(accent))
-                                    .label("Suggest models")
+                                    .label(widgets::i18n::t("Suggest models"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.deploy = DeployStep::Suggestions;
                                         cx.notify();
@@ -162,7 +164,10 @@ impl ModelsDialog {
         crate::app::online::refresh(cx);
         let body = if picks.is_empty() {
             label(
-                format!("No model Pistachio knows runs well enough on {place}."),
+                widgets::i18n::tf(
+                    "No model Pistachio knows runs well enough on {}.",
+                    &[&place],
+                ),
                 cx,
             )
             .into_any_element()
@@ -177,7 +182,7 @@ impl ModelsDialog {
         let log = models.error_log(cx);
         v_flex()
             .gap_1p5()
-            .child(label(format!("Suggested for {place}"), cx))
+            .child(label(widgets::i18n::tf("Suggested for {}", &[&place]), cx))
             .children(fewer.map(|(title, text)| Notice::info(title).body(text)))
             .child(body)
             .children(error.map(|error| div().pt_1().child(problem_notice(&error, log))))
@@ -353,29 +358,32 @@ impl ModelsDialog {
         };
         let mut notes = Vec::new();
         if choice.streams {
-            notes.push("Reads the model from the disk as it goes".to_owned());
+            notes.push(widgets::i18n::t(
+                "Reads the model from the disk as it goes",
+            ));
         }
         if choice.moe_cache.is_some() {
-            notes.push(
-                "Its experts stay in the system's memory; the card keeps the ones in use"
-                    .to_owned(),
-            );
+            notes.push(widgets::i18n::t(
+                "Its experts stay in the system's memory; the card keeps the ones in use",
+            ));
         } else if choice.offloaded > 0 {
-            notes.push("Part of it stays in the system's memory, which is slower".to_owned());
+            notes.push(widgets::i18n::t(
+                "Part of it stays in the system's memory, which is slower",
+            ));
         }
         if choice.first_reply() >= 30. {
-            notes.push(format!(
+            notes.push(widgets::i18n::tf(
                 "Takes about {} to read an agent's first message; later ones are quicker",
-                duration(choice.first_reply())
+                &[&duration(choice.first_reply()).as_str()],
             ));
         }
         if specialized {
             notes.push(if choice.missing_tools.is_empty() {
-                "Faster engine, built on this computer".to_owned()
+                widgets::i18n::t("Faster engine, built on this computer")
             } else {
-                format!(
+                widgets::i18n::tf(
                     "Faster engine, built on this computer; needs {}",
-                    choice.missing_tools.join(" and ")
+                    &[&choice.missing_tools.join(" and ").as_str()],
                 )
             });
         }
@@ -420,11 +428,10 @@ impl ModelsDialog {
             format!("{} tokens", tokens(choice.context))
         };
         let images = if choice.model.vision {
-            "Yes"
+            widgets::i18n::t("Yes")
         } else {
-            "No, text only"
-        }
-        .to_owned();
+            widgets::i18n::t("No, text only")
+        };
         let mut levels = local_models::thinking::levels(choice.model, choice.engine);
         if local_models::thinking::off_thinks(choice.model)
             && let Some(off) = levels.iter_mut().find(|level| **level == "off")
@@ -433,11 +440,13 @@ impl ModelsDialog {
             *off = "lowest";
         }
         let thinking = match choice.model.reasoning {
-            Some(true) if levels.is_empty() => format!("Not with {}", choice.engine.name),
-            Some(true) if levels == ["off", "high"] => "Yes · on or off".to_owned(),
-            Some(true) => format!("Yes · {}", levels.join(", ")),
-            Some(false) => "No".to_owned(),
-            None => "Unknown".to_owned(),
+            Some(true) if levels.is_empty() => {
+                widgets::i18n::tf("Not with {}", &[&choice.engine.name.as_str()])
+            }
+            Some(true) if levels == ["off", "high"] => widgets::i18n::t("Yes · on or off"),
+            Some(true) => widgets::i18n::tf("Yes · {}", &[&levels.join(",  ").as_str()]),
+            Some(false) => widgets::i18n::t("No"),
+            None => widgets::i18n::t("Unknown"),
         };
         let fact = |icon: Icon, name: &'static str, value: AnyElement| {
             h_flex()
@@ -524,7 +533,7 @@ impl ModelsDialog {
                     download_and_run_button(id.clone(), &name, size, cx)
                 } else {
                     Button::new(SharedString::from(id.clone()))
-                        .label("Set up")
+                        .label(widgets::i18n::t("Set up"))
                         .outline()
                         .xsmall()
                 };
@@ -538,7 +547,7 @@ impl ModelsDialog {
             Status::Installing(progress) => {
                 let models = models.clone();
                 let (stage, done, total) = match &progress {
-                    None => ("Starting the download…".to_owned(), 0, 0),
+                    None => (widgets::i18n::t("Starting the download…"), 0, 0),
                     Some(progress) => (progress.stage.label(), progress.done, progress.total),
                 };
                 crate::ui::download::transfer(
@@ -556,18 +565,18 @@ impl ModelsDialog {
             Status::Installed => {
                 let (models, choice) = (models.clone(), choice.clone());
                 Button::new(SharedString::from(id.clone()))
-                    .label("Run")
+                    .label(widgets::i18n::t("Run"))
                     .outline()
                     .xsmall()
                     .on_click(move |_, _, cx| models.run(&choice, cx))
                     .into_any_element()
             }
-            Status::Starting => label("Starting…", cx).into_any_element(),
+            Status::Starting => label(widgets::i18n::t("Starting…"), cx).into_any_element(),
             Status::Running => {
                 let url = models.url(choice, cx).unwrap_or_default();
                 let here = matches!(models, Models::Here(_));
                 Button::new(SharedString::from(id.clone()))
-                    .label("Connect")
+                    .label(widgets::i18n::t("Connect"))
                     .outline()
                     .xsmall()
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -588,11 +597,17 @@ impl ModelsDialog {
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn duration(seconds: f64) -> String {
     if seconds < 50. {
-        format!("{} seconds", (seconds / 10.).round() as u64 * 10)
+        widgets::i18n::tf(
+            "{} seconds",
+            &[&((seconds / 10.).round() as u64 * 10).to_string().as_str()],
+        )
     } else if seconds < 90. {
-        "a minute".to_owned()
+        widgets::i18n::t("a minute")
     } else {
-        format!("{} minutes", (seconds / 60.).round() as u64)
+        widgets::i18n::tf(
+            "{} minutes",
+            &[&((seconds / 60.).round() as u64).to_string().as_str()],
+        )
     }
 }
 
@@ -620,7 +635,7 @@ fn problem_notice(error: &str, log: Option<String>) -> Notice {
                 .small()
                 .outline()
                 .icon(IconName::Copy)
-                .label("Copy engine log")
+                .label(widgets::i18n::t("Copy engine log"))
                 .on_click(move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(log.clone()));
                 }),

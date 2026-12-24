@@ -25,7 +25,7 @@ use widgets::theme::palette;
 use widgets::{AppIcon, QuietButton as _};
 
 pub fn page() -> SettingPage {
-    SettingPage::new("Image generation")
+    SettingPage::new(widgets::i18n::t("Image generation"))
         .icon(AppIcon::Image)
         .topics([
             "photo",
@@ -51,15 +51,17 @@ pub fn page() -> SettingPage {
             "DALL-E",
             "render",
         ])
-        .description(
+        .description(widgets::i18n::t(
             "Pictures made on this computer by the generate_image tool. Nothing comes with the \
              app: download a model below, then turn the tool on in Settings → Tools, for chats, \
              Code sessions or both. Pictures never leave this computer.",
-        )
+        ))
         .group(
             SettingGroup::new()
-                .title("This computer")
-                .about("What pictures are made with here: the graphics processor and the engine.")
+                .title(widgets::i18n::t("This computer"))
+                .about(widgets::i18n::t(
+                    "What pictures are made with here: the graphics processor and the engine.",
+                ))
                 .topics([
                     "hardware",
                     "Nvidia",
@@ -84,10 +86,10 @@ pub fn page() -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Models")
-                .about(
+                .title(widgets::i18n::t("Models"))
+                .about(widgets::i18n::t(
                     "The image models that run on this computer: download, choose or remove one.",
-                )
+                ))
                 .topics([
                     "photo",
                     "drawing",
@@ -130,27 +132,29 @@ fn computer_line(cx: &App) -> AnyElement {
     let first = if let Some(why) = imaging.unavailable() {
         text(why.to_owned(), palette(cx).warning)
     } else if let Some(build) = imaging.build() {
+        let engine = if imaging.engine_installed(cx) {
+            widgets::i18n::t("downloaded")
+        } else {
+            widgets::i18n::tf("{} to download", &[&size_label(build.size())])
+        };
         text(
-            format!(
+            widgets::i18n::tf(
                 "Pictures are made on {}. The engine is stable-diffusion.cpp (MIT), {} \
                  with the first model.",
-                build.runs_on,
-                if imaging.engine_installed(cx) {
-                    "downloaded".to_owned()
-                } else {
-                    format!("{} to download", size_label(build.size()))
-                }
+                &[&build.runs_on, &engine.as_str()],
             ),
             muted,
         )
     } else {
-        text("Looking at this computer…".into(), muted)
+        text(widgets::i18n::t("Looking at this computer…"), muted)
     };
     let model_name = |id: &str| image_gen::catalog::model(id).map_or(id.to_owned(), |m| m.label());
     let state: Option<AnyElement> = match &imaging.engine {
         Engine::Off if imaging.any_ready(cx) && !imaging.tool_on(cx) => Some(
             text(
-                "The tool is off: turn generate_image on in Settings → Tools.".into(),
+                widgets::i18n::t(
+                    "The tool is off: turn generate_image on in Settings → Tools.",
+                ),
                 muted,
             )
             .into_any_element(),
@@ -158,14 +162,20 @@ fn computer_line(cx: &App) -> AnyElement {
         Engine::Off => None,
         Engine::Starting(id) => Some(
             text(
-                format!("Starting the engine with {}…", model_name(id)),
+                widgets::i18n::tf(
+                    "Starting the engine with {}…",
+                    &[&model_name(id).as_str()],
+                ),
                 muted,
             )
             .into_any_element(),
         ),
         Engine::Running(server) => Some(
             text(
-                format!("Ready: {} makes the pictures.", model_name(server.model)),
+                widgets::i18n::tf(
+                    "Ready: {} makes the pictures.",
+                    &[&model_name(server.model).as_str()],
+                ),
                 palette(cx).success,
             )
             .into_any_element(),
@@ -174,7 +184,10 @@ fn computer_line(cx: &App) -> AnyElement {
             v_flex()
                 .gap_1()
                 .child(text(
-                    format!("The engine did not start with {}.", model_name(id)),
+                    widgets::i18n::tf(
+                        "The engine did not start with {}.",
+                        &[&model_name(id).as_str()],
+                    ),
                     palette(cx).error,
                 ))
                 .child(
@@ -186,7 +199,7 @@ fn computer_line(cx: &App) -> AnyElement {
                 )
                 .child(
                     Button::new("image-engine-retry")
-                        .label("Try again")
+                        .label(widgets::i18n::t("Try again"))
                         .outline()
                         .xsmall()
                         .on_click(|_, _, cx| {
@@ -213,9 +226,9 @@ fn scan_block(imaging: &Imaging, cx: &App) -> AnyElement {
     let scan_button = Button::new("image-scan-hardware")
         .icon(Icon::new(IconName::Cpu).text_color(accent))
         .label(if found.is_some() {
-            "Scan again"
+            widgets::i18n::t("Scan again")
         } else {
-            "Scan local hardware"
+            widgets::i18n::t("Scan local hardware")
         })
         .when(found.is_some(), |button| button.outline().xsmall())
         .when(found.is_none(), |button| button.form_other(cx))
@@ -236,7 +249,7 @@ fn scan_block(imaging: &Imaging, cx: &App) -> AnyElement {
                         div()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child("Found on this computer"),
+                            .child(widgets::i18n::t("Found on this computer")),
                     )
                     .child(scan_button),
             )
@@ -249,10 +262,10 @@ fn scan_block(imaging: &Imaging, cx: &App) -> AnyElement {
                 div()
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(
+                    .child(widgets::i18n::t(
                         "Pistachio looks at this computer's processor, memory, graphics and free \
                          disk to show which models run well here. Nothing leaves this computer.",
-                    ),
+                    )),
             )
             .child(
                 h_flex().w_full().justify_center().child(
@@ -333,9 +346,9 @@ fn summary(model: &'static ImageModel, imaging: &Imaging, cx: &App) -> Div {
             size_label(model.size()),
             model.recipe.steps,
             if model.recipe.steps == 1 {
-                "step"
+                widgets::i18n::t("step")
             } else {
-                "steps"
+                widgets::i18n::t("steps")
             },
             model.license
         )))
@@ -376,11 +389,11 @@ fn model_rows(cx: &App) -> AnyElement {
                         div()
                             .text_xs()
                             .text_color(palette(cx).accent)
-                            .child("In use")
+                            .child(widgets::i18n::t("In use"))
                             .into_any_element()
                     } else {
                         Button::new(SharedString::from(format!("image-use-{}", model.id)))
-                            .label("Use")
+                            .label(widgets::i18n::t("Use"))
                             .outline()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -392,7 +405,7 @@ fn model_rows(cx: &App) -> AnyElement {
                     })
                     .child(
                         Button::new(SharedString::from(format!("image-remove-{}", model.id)))
-                            .label("Remove")
+                            .label(widgets::i18n::t("Remove"))
                             .ghost()
                             .xsmall()
                             .on_click(move |_, _, cx| {
@@ -425,7 +438,7 @@ fn model_rows(cx: &App) -> AnyElement {
                         .when_some(progress, |this, (done, total)| {
                             this.child(download::transfer(
                                 &format!("image-{}", model.id),
-                                "Downloading",
+                                widgets::i18n::t("Downloading"),
                                 done,
                                 total,
                                 Some(Rc::new(|_, cx| {
@@ -475,11 +488,14 @@ fn details(model: &'static ImageModel, engine: Option<&'static EngineBuild>) -> 
         parts.extend(build.archives.iter().map(|archive| Part {
             icon: AppIcon::Zap.into(),
             name: if archive.name.starts_with("cudart") {
-                "NVIDIA CUDA runtime".into()
+                widgets::i18n::t("NVIDIA CUDA runtime")
             } else {
-                "Image engine (stable-diffusion.cpp)".into()
+                widgets::i18n::t("Image engine (stable-diffusion.cpp)")
             },
-            note: format!("Runs the model on {} · {}", build.runs_on, archive.name),
+            note: widgets::i18n::tf(
+                "Runs the model on {} · {}",
+                &[&build.runs_on, &archive.name],
+            ),
             size: archive.size,
             link: Some("https://github.com/leejet/stable-diffusion.cpp".into()),
         }));
@@ -487,56 +503,63 @@ fn details(model: &'static ImageModel, engine: Option<&'static EngineBuild>) -> 
     let size = model.size() + engine.map_or(0, EngineBuild::size);
     // The engine's archives stay, and are unpacked beside them.
     let disk_size = size + engine.map_or(0, |build| build.size() * 2);
+    let from_engine = engine.is_some();
     Details {
         on: None,
-        intro: format!(
+        intro: widgets::i18n::tf(
             "{} by {}: {} Pictures are made on this computer and never sent anywhere.",
-            model.label(),
-            model.maker,
-            model.note
+            &[&model.label().as_str(), &model.maker, &model.note],
         ),
         parts,
         size,
         disk_size,
-        note: format!(
-            "The model comes from Hugging Face, {}from its GitHub releases; every file is pinned \
-             and checked. It goes into Pistachio's own folder, and you can remove it at any time. \
-             License: {}.",
-            if engine.is_some() {
-                "and the engine (MIT) "
-            } else {
-                ""
-            },
-            model.license
+        note: widgets::i18n::tf(
+            "The model comes from Hugging Face, {}from its GitHub releases; every file is \
+             pinned and checked. It goes into Pistachio's own folder, and you can remove it \
+             at any time. License: {}.",
+            &[&if from_engine {
+                    widgets::i18n::t("and the engine (MIT) ").as_str()
+                } else {
+                    ""
+                }, &model.license, 
+            ],
         ),
     }
 }
 
 /// What a file of a model is for.
 fn part(file: &'static ModelFile) -> Part {
-    let (icon, name, what): (Icon, &str, &str) = match file.role {
+    let (icon, name, what): (Icon, String, String) = match file.role {
         Role::Checkpoint => (
             AppIcon::Image.into(),
-            "Image model",
-            "Draws the picture, reads the prompt and decodes it",
+            widgets::i18n::t("Image model"),
+            widgets::i18n::t("Draws the picture, reads the prompt and decodes it"),
         ),
-        Role::Diffusion => (AppIcon::Image.into(), "Image model", "Draws the picture"),
-        Role::TextEncoder => (AppIcon::Brain.into(), "Text encoder", "Reads the prompt"),
+        Role::Diffusion => (
+            AppIcon::Image.into(),
+            widgets::i18n::t("Image model"),
+            widgets::i18n::t("Draws the picture"),
+        ),
+        Role::TextEncoder => (
+            AppIcon::Brain.into(),
+            widgets::i18n::t("Text encoder"),
+            widgets::i18n::t("Reads the prompt"),
+        ),
         Role::Vae => (
             AppIcon::Sparkles.into(),
-            "Decoder",
-            "Turns the drawing into pixels",
+            widgets::i18n::t("Decoder"),
+            widgets::i18n::t("Turns the drawing into pixels"),
         ),
         Role::Taesd => (
             AppIcon::Zap.into(),
-            "Tiny decoder",
-            "Fast previews and decoding",
+            widgets::i18n::t("Tiny decoder"),
+            widgets::i18n::t("Fast previews and decoding"),
         ),
     };
     Part {
         icon,
-        name: name.into(),
-        note: format!("{what} · {}", file.name),
+        name,
+        note: widgets::i18n::tf("{} · {}", &[&what.as_str(), &file.name]),
         size: file.size,
         link: Some(format!("https://huggingface.co/{}", file.repo)),
     }
@@ -549,7 +572,7 @@ pub fn offer_models(window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|_| OfferDialog { selected });
     open_form_dialog(None, window, cx, move |dialog_view, _, _| {
         dialog_view
-            .title("No image model yet")
+            .title(widgets::i18n::t("No image model yet"))
             .w(px(600.))
             .child(dialog.clone())
     });
@@ -608,9 +631,12 @@ impl Render for OfferDialog {
         v_flex()
             .gap_3()
             .child(div().text_sm().text_color(muted).child(
-                "generate_image needs an image model on this computer. Pistachio suggests the one \
-                 below for it; the larger ones make better pictures but need more memory and \
-                 time. You can change or remove it later in Settings → Image generation.",
+                widgets::i18n::t(
+                    "generate_image needs an image model on this computer. Pistachio suggests \
+                     the one below for it; the larger ones make better pictures but need more \
+                     memory and time. You can change or remove it later in Settings → Image \
+                     generation.",
+                ),
             ))
             .when_some(unavailable.clone(), |this, why| {
                 this.child(div().text_sm().text_color(palette(cx).warning).child(why))
@@ -623,7 +649,7 @@ impl Render for OfferDialog {
                     .pt_1()
                     .child(
                         Button::new("image-offer-cancel")
-                            .label("Not now")
+                            .label(widgets::i18n::t("Not now"))
                             .ghost()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
@@ -649,22 +675,26 @@ impl Render for OfferDialog {
 pub fn notify_download(event: &StoreEvent, window: &mut Window, cx: &mut App) {
     use gpui_kit::component::notification::Notification;
     let name =
-        |id: &str| image_gen::catalog::model(id).map_or("The model".to_owned(), |m| m.label());
+        |id: &str| image_gen::catalog::model(id).map_or_else(|| widgets::i18n::t("The model"), |m| m.label());
     let notification = match event {
         StoreEvent::Installed(id) => {
             let on = imaging(cx).read(cx).tool_on(cx);
             Notification::success(if on {
-                format!("{} is ready: the model can now make pictures.", name(id))
+                widgets::i18n::tf(
+                    "{} is ready: the model can now make pictures.",
+                    &[&name(id).as_str()],
+                )
             } else {
-                format!(
+                widgets::i18n::tf(
                     "{} is downloaded. Turn generate_image on in Settings → Tools to use it.",
-                    name(id)
+                    &[&name(id).as_str()],
                 )
             })
         }
-        StoreEvent::Failed(id, error) => {
-            Notification::error(format!("Downloading {} failed: {error}", name(id)))
-        }
+        StoreEvent::Failed(id, error) => Notification::error(widgets::i18n::tf(
+            "Downloading {} failed: {}",
+            &[&name(id).as_str(), &error.as_str()],
+        )),
         StoreEvent::Cancelled => return,
     };
     window.push_notification(notification, cx);
@@ -675,7 +705,10 @@ pub fn notify_engine(event: &StoreEvent, window: &mut Window, cx: &mut App) {
     use gpui_kit::component::notification::Notification;
     if let StoreEvent::Failed(_, error) = event {
         window.push_notification(
-            Notification::error(format!("Downloading the image engine failed: {error}")),
+            Notification::error(widgets::i18n::tf(
+                "Downloading the image engine failed: {}",
+                &[&error.as_str()],
+            )),
             cx,
         );
     }

@@ -6,7 +6,7 @@ use super::*;
 impl SettingsView {
     pub(super) fn ssh_page(&self, weak: &WeakEntity<Self>) -> SettingPage {
         let weak = weak.clone();
-        SettingPage::new("SSH connections")
+        SettingPage::new(widgets::i18n::t("SSH connections"))
             .icon(IconName::Network)
             .topics([
                 "remote",
@@ -44,11 +44,11 @@ impl SettingsView {
                 "data center",
                 "sign in",
             ])
-            .description("Run pi on other machines.")
+            .description(widgets::i18n::t("Run pi on other machines."))
             .group(
                 SettingGroup::new().item(
                     SettingItem::new(
-                        "Connect saved connections at start",
+                        widgets::i18n::t("Connect saved connections at start"),
                         hover_switch(
                             "settings-switch-hosts",
                             "Connect saved connections at start",
@@ -56,10 +56,10 @@ impl SettingsView {
                             |on, cx| AppSettings::update(cx, |s| s.connect_hosts_at_start = on),
                         ),
                     )
-                    .description(
+                    .description(widgets::i18n::t(
                         "Connects quietly in the background (no password prompts), so status and \
                          sessions are ready. Takes effect the next time Pistachio opens.",
-                    )
+                    ))
                     .topics([
                         "startup",
                         "launch",
@@ -75,7 +75,7 @@ impl SettingsView {
             )
             .group(
                 SettingGroup::new()
-                    .title("Saved connections")
+                    .title(widgets::i18n::t("Saved connections"))
                     .about("The machines Pistachio reaches over SSH.")
                     .topics([
                         "remote",
@@ -120,15 +120,15 @@ impl SettingsView {
 
     pub(super) fn speech_page(&self) -> SettingPage {
         use crate::stt::{AutoStop, catalog};
-        SettingPage::new("Speech to text")
+        SettingPage::new(widgets::i18n::t("Speech to text"))
             .icon(IconName::Mic).topics(["voice", "speak", "speech", "talk", "audio", "microphone", "record", "transcribe", "transcription", "dictation", "headset", "headphones", "mic", "narrate", "hands free", "speaking", "spoken", "subtitles", "captions", "voice typing", "voice memo"])
-            .description(
+            .description(widgets::i18n::t(
                 "Dictate messages with the microphone button. Speech is transcribed by a model \
                  that runs on this computer; nothing is sent anywhere.",
-            )
+            ))
             .group(
                 SettingGroup::new()
-                    .title("Models").about("The speech models that run on this computer: download, choose or remove one.").keywords(["Whisper", "Parakeet", "Moonshine"]).topics(["voice", "transcription", "offline", "accuracy", "recognition", "speech model", "voice model", "Nvidia", "download", "speed"])
+                    .title(widgets::i18n::t("Models")).about("The speech models that run on this computer: download, choose or remove one.").keywords(["Whisper", "Parakeet", "Moonshine"]).topics(["voice", "transcription", "offline", "accuracy", "recognition", "speech model", "voice model", "Nvidia", "download", "speed"])
                     .item(SettingItem::render(|_, _, cx| {
                         crate::app::online::refresh(cx);
                         crate::stt::ui::settings_model_rows(cx)
@@ -136,10 +136,10 @@ impl SettingsView {
             )
             .group(
                 SettingGroup::new()
-                    .title("Dictation")
+                    .title(widgets::i18n::t("Dictation"))
                     .item(
                         SettingItem::new(
-                            "Stop listening",
+                            widgets::i18n::t("Stop listening"),
                             SettingField::dropdown(
                                 AutoStop::ALL
                                     .into_iter()
@@ -152,14 +152,14 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description(
+                        .description(widgets::i18n::t(
                             "Dictation ends by itself after this much silence. Enter or the stop \
                              button end it at any time; Esc discards it.",
-                        ).topics(["pause", "quiet", "microphone", "recording", "timeout", "automatic", "silence", "stop", "seconds", "cut off", "end", "wait", "listening", "delay"]),
+                        )).topics(["pause", "quiet", "microphone", "recording", "timeout", "automatic", "silence", "stop", "seconds", "cut off", "end", "wait", "listening", "delay"]),
                     )
                     .item(
                         SettingItem::new(
-                            "Language (Whisper)",
+                            widgets::i18n::t("Language (Whisper)"),
                             SettingField::dropdown(
                                 catalog::LANGUAGES
                                     .iter()
@@ -172,10 +172,10 @@ impl SettingsView {
                                 },
                             ),
                         )
-                        .description(
+                        .description(widgets::i18n::t(
                             "Whisper is more accurate when told the language. Parakeet detects \
                              it by itself; Moonshine understands English only.",
-                        ).topics(["English", "Danish", "German", "French", "Spanish", "translate", "accent", "foreign", "Swedish", "Norwegian", "Dutch", "Italian", "Portuguese", "Polish", "Japanese", "Chinese", "multilingual", "bilingual", "speak", "spoken", "dialect"]),
+                        )).topics(["English", "Danish", "German", "French", "Spanish", "translate", "accent", "foreign", "Swedish", "Norwegian", "Dutch", "Italian", "Portuguese", "Polish", "Japanese", "Chinese", "multilingual", "bilingual", "speak", "spoken", "dialect"]),
                     ),
             )
     }
@@ -187,7 +187,7 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
     let settings = cx.global::<AppSettings>();
     let (enabled, namer) = (settings.auto_names, settings.namer);
     let local_missing = namer == Namer::Local && crate::naming::active_model(cx).is_none();
-    SettingPage::new("Conversation names")
+    SettingPage::new(widgets::i18n::t("Conversation names"))
         .icon(AppIcon::Sparkles)
         .topics([
             "title",
@@ -203,18 +203,18 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
             "sidebar",
             "summary",
         ])
-        .description(
+        .description(widgets::i18n::t(
             "Give each new conversation a short name made from its first message, instead of \
              the message's first line. The name is saved in the session, so the terminal pi \
              shows it too. Names you give a conversation yourself (Rename, or /name) are never \
              changed.",
-        )
+        ))
         .group(
             SettingGroup::new()
-                .title("Automatic names")
+                .title(widgets::i18n::t("Automatic names"))
                 .item(
                     SettingItem::new(
-                        "Name new conversations",
+                        widgets::i18n::t("Name new conversations"),
                         hover_switch(
                             "auto-names",
                             "Name new conversations",
@@ -222,11 +222,11 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                             |on, cx| AppSettings::update(cx, |s| s.auto_names = on),
                         ),
                     )
-                    .description(
+                    .description(widgets::i18n::t(
                         "The first message is sent right away; its name arrives a moment later \
                          and is typed out in the sidebar. Very short messages are their own \
                          name.",
-                    )
+                    ))
                     .topics([
                         "title",
                         "rename",
@@ -242,7 +242,7 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                 )
                 .item(
                     SettingItem::new(
-                        "Made by",
+                        widgets::i18n::t("Made by"),
                         SettingField::dropdown(
                             Namer::ALL
                                 .into_iter()
@@ -257,21 +257,23 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
                     )
                     .disabled(!enabled)
                     .description(if local_missing {
-                        "Download one of the models below first; until then new conversations \
-                         keep their first line."
+                        widgets::i18n::t(
+                            "Download one of the models below first; until then new conversations \
+                             keep their first line.",
+                        )
                     } else {
                         match namer {
-                            Namer::Conversation => {
+                            Namer::Conversation => widgets::i18n::t(
                                 "One short extra request to the conversation's model, made by a \
                                  separate pi that keeps no session: the conversation, its \
                                  history and the model's context stay exactly as in the \
-                                 terminal. On an SSH host it runs on the host."
-                            }
-                            Namer::Local => {
+                                 terminal. On an SSH host it runs on the host.",
+                            ),
+                            Namer::Local => widgets::i18n::t(
                                 "A small model on this computer names conversations: nothing is \
                                  sent anywhere, and it is loaded only for the second or so it \
-                                 takes."
-                            }
+                                 takes.",
+                            ),
                         }
                     })
                     .topics([
@@ -287,11 +289,11 @@ pub(super) fn naming_page(cx: &App) -> SettingPage {
         )
         .group(
             SettingGroup::new()
-                .title("Models on this computer")
-                .description(
+                .title(widgets::i18n::t("Models on this computer"))
+                .description(widgets::i18n::t(
                     "Used when names are made by a small model on this computer. Downloaded \
                      once from Hugging Face; nothing ships with the app.",
-                )
+                ))
                 .topics([
                     "title",
                     "offline",
@@ -325,7 +327,9 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
         return centered()
             .text_sm()
             .text_color(muted)
-            .child("This copy of Pistachio was built without Google sign-in.")
+            .child(widgets::i18n::t(
+                "This copy of Pistachio was built without Google sign-in.",
+            ))
             .into_any_element();
     }
     if let Some(account) = google.account() {
@@ -360,13 +364,13 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
                     .child(
                         Button::new("google-use-another-account")
                             .small()
-                            .label("Use another account")
+                            .label(widgets::i18n::t("Use another account"))
                             .on_click(|_, _, cx| Google::use_another_account(cx)),
                     )
                     .child(
                         Button::new("google-sign-out")
                             .small()
-                            .label("Sign out")
+                            .label(widgets::i18n::t("Sign out"))
                             .on_click(|_, _, cx| Google::sign_out(cx)),
                     ),
             )
@@ -377,11 +381,11 @@ pub(in crate::settings) fn google_account(window: &mut Window, cx: &mut App) -> 
             .gap_2()
             .text_sm()
             .text_color(muted)
-            .child("Finish signing in in your browser…")
+            .child(widgets::i18n::t("Finish signing in in your browser…"))
             .child(
                 Button::new("google-cancel-sign-in")
                     .small()
-                    .label("Cancel")
+                    .label(widgets::i18n::t("Cancel"))
                     .on_click(|_, _, cx| Google::cancel_sign_in(cx)),
             )
             .into_any_element();

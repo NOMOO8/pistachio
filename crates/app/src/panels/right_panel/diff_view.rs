@@ -446,14 +446,22 @@ fn render_line(diff: &ParsedDiff, ix: usize, colors: &Colors) -> AnyElement {
 
 fn render_note(note: &Note, colors: &Colors) -> AnyElement {
     let (text, color): (SharedString, Hsla) = match note {
-        Note::Loading => ("Loading diff…".into(), colors.muted),
-        Note::Binary => ("Binary file not shown".into(), colors.muted),
-        Note::NoText => ("No textual changes".into(), colors.muted),
-        Note::Hidden(count) => {
-            let noun = if *count == 1 { "line" } else { "lines" };
-            (format!("{count} more {noun} hidden").into(), colors.muted)
-        }
-        Note::Error(error) => (format!("Could not load diff: {error}").into(), colors.error),
+        Note::Loading => (widgets::i18n::t("Loading diff…").into(), colors.muted),
+        Note::Binary => (widgets::i18n::t("Binary file not shown").into(), colors.muted),
+        Note::NoText => (widgets::i18n::t("No textual changes").into(), colors.muted),
+        Note::Hidden(count) => (
+            (if *count == 1 {
+                widgets::i18n::t("1 more line hidden")
+            } else {
+                widgets::i18n::tf("{} more lines hidden", &[&count.to_string()])
+            })
+            .into(),
+            colors.muted,
+        ),
+        Note::Error(error) => (
+            widgets::i18n::tf("Could not load diff: {}", &[&error.to_string()]).into(),
+            colors.error,
+        ),
     };
     h_flex()
         .h(LINE_HEIGHT)
@@ -491,18 +499,23 @@ impl Render for DiffView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_highlight_theme(cx);
         match self.model.phase() {
-            Phase::Loading => placeholder("Loading changes…".into(), None, cx),
+            Phase::Loading => placeholder(widgets::i18n::t("Loading changes…").into(), None, cx),
             Phase::NotRepo => placeholder(
-                "Not a git repository".into(),
-                Some("Changes appear here when the folder is tracked by git.".into()),
+                widgets::i18n::t("Not a git repository").into(),
+                Some(
+                    widgets::i18n::t("Changes appear here when the folder is tracked by git.")
+                        .into(),
+                ),
                 cx,
             ),
-            Phase::Failed(error) => {
-                placeholder("Could not read git status".into(), Some(error.clone()), cx)
-            }
+            Phase::Failed(error) => placeholder(
+                widgets::i18n::t("Could not read git status").into(),
+                Some(error.clone()),
+                cx,
+            ),
             Phase::Ready if self.model.rows().is_empty() => placeholder(
-                "No changes".into(),
-                Some("The working tree is clean.".into()),
+                widgets::i18n::t("No changes").into(),
+                Some(widgets::i18n::t("The working tree is clean.").into()),
                 cx,
             ),
             Phase::Ready => div()

@@ -77,7 +77,7 @@ impl ManageHosts {
             let name = cx.new(|cx| InputState::new(window, cx).default_value(label));
             let pi_command = cx.new(|cx| {
                 InputState::new(window, cx)
-                    .placeholder("pi (installed automatically when missing)")
+                    .placeholder(widgets::i18n::t("pi (installed automatically when missing)"))
                     .default_value(pi_command)
             });
             let enter = [&name, &pi_command].map(|input| {
@@ -105,7 +105,7 @@ impl ManageHosts {
         };
         let name = form.name.read(cx).value().to_string();
         let command = form.pi_command.read(cx).value().to_string();
-        form.note = Some((true, "Saved.".into()));
+        form.note = Some((true, widgets::i18n::t("Saved.").into()));
         self.hosts.update(cx, |hosts, cx| {
             hosts.rename(id, name, cx);
             hosts.set_pi_command(id, command, cx);
@@ -188,7 +188,9 @@ impl ManageHosts {
                         .map(|this| {
                             if form.confirm_remove {
                                 this.child(div().text_xs().text_color(muted).child(
-                                    "Remove this connection? Sessions on the host are kept.",
+                                    widgets::i18n::t(
+                                        "Remove this connection? Sessions on the host are kept.",
+                                    ),
                                 ))
                                 .child(
                                     Button::new(ElementId::Name(
@@ -196,7 +198,7 @@ impl ManageHosts {
                                     ))
                                     .small()
                                     .with_variant(ButtonVariant::Danger)
-                                    .label("Remove")
+                                    .label(widgets::i18n::t("Remove"))
                                     .on_click(cx.listener(
                                         move |this, _, _, cx| {
                                             this.remove(&remove_id, cx);
@@ -209,7 +211,7 @@ impl ManageHosts {
                                         .quiet(cx)
                                         .small()
                                         .icon(IconName::Delete)
-                                        .label("Remove")
+                                        .label(widgets::i18n::t("Remove"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(form) = this.forms.get_mut(&confirm_id) {
                                                 form.confirm_remove = true;
@@ -223,7 +225,7 @@ impl ManageHosts {
                             Button::new(ElementId::Name(format!("save:{key}").into()))
                                 .small()
                                 .primary()
-                                .label("Save")
+                                .label(widgets::i18n::t("Save"))
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.save(&save_id, cx)),
                                 ),
@@ -256,7 +258,7 @@ impl Render for ManageHosts {
                     div()
                         .text_sm()
                         .text_color(muted)
-                        .child("No SSH connections yet."),
+                        .child(widgets::i18n::t("No SSH connections yet.")),
                 )
             })
             .child(
@@ -271,7 +273,7 @@ impl Render for ManageHosts {
                     Button::new("manage-add-host")
                         .quiet(cx)
                         .icon(IconName::Plus)
-                        .label("Add SSH connection…")
+                        .label(widgets::i18n::t("Add SSH connection…"))
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(ManageHostsEvent::Add))),
                 ),
             )

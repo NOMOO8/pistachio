@@ -179,7 +179,7 @@ impl MainWindow {
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(path) => {
                     log::info!("installed pi at {}", path.display());
-                    this.pi_ready(&path, "pi is installed.".to_owned(), window, cx);
+                    this.pi_ready(&path, widgets::i18n::t("pi is installed."), window, cx);
                 }
                 Err(error) => {
                     log::warn!("installing pi failed: {error}");
@@ -199,7 +199,7 @@ impl MainWindow {
             files: true,
             directories: true,
             multiple: false,
-            prompt: Some("Use This pi".into()),
+            prompt: Some(widgets::i18n::t("Use This pi").into()),
         });
         let env = cx.global::<AppConfig>().child_env.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -216,8 +216,12 @@ impl MainWindow {
                 .background_executor()
                 .spawn(async move {
                     let program = if chosen.is_dir() {
-                        pi_install::on_path(chosen.as_os_str())
-                            .ok_or_else(|| format!("There is no pi in {}.", chosen.display()))?
+                        pi_install::on_path(chosen.as_os_str()).ok_or_else(|| {
+                            widgets::i18n::tf(
+                                "There is no pi in {}.",
+                                &[&chosen.display().to_string()],
+                            )
+                        })?
                     } else {
                         chosen
                     };
@@ -227,7 +231,10 @@ impl MainWindow {
                 .await;
             let _ = this.update_in(cx, |this, window, cx| match checked {
                 Ok((program, version)) => {
-                    let message = format!("Using pi {version} at {}.", program.display());
+                    let message = widgets::i18n::tf(
+                        "Using pi {} at {}.",
+                        &[&version.to_string(), &program.display().to_string()],
+                    );
                     this.pi_ready(&program, message, window, cx);
                 }
                 Err(error) => this.set_pi_state(PiState::Failed(error.into()), cx),
@@ -253,11 +260,12 @@ impl MainWindow {
             PiState::Offer => div()
                 .text_xs()
                 .text_color(muted)
-                .child(format!(
+                .child(widgets::i18n::tf(
                     "Install pi downloads it from npm, with Node.js if this computer has no \
-                     recent one, into {place}: nothing else changes and no administrator \
-                     rights are needed. If pi is already installed somewhere Pistachio did not \
-                     look, Find pi… points to it."
+                     recent one, into {}: nothing else changes and no administrator rights are \
+                     needed. If pi is already installed somewhere Pistachio did not look, Find \
+                     pi… points to it.",
+                    &[&place],
                 ))
                 .into_any_element(),
             PiState::Working(step) => {
@@ -279,7 +287,11 @@ impl MainWindow {
         };
         crate::app::online::refresh(cx);
         let install = crate::ui::download::offline_aware(
-            Button::new("pi-install").label(if failed { "Try again" } else { "Install pi" }),
+            Button::new("pi-install").label(if failed {
+                widgets::i18n::t("Try again")
+            } else {
+                widgets::i18n::t("Install pi")
+            }),
             cx,
         )
         .primary()
@@ -295,9 +307,10 @@ impl MainWindow {
             .gap_4()
             .child(header(
                 AppIcon::PiLogo,
-                "pi isn't installed".to_owned(),
-                "Pistachio runs the pi coding agent, and it wasn't found on this computer."
-                    .to_owned(),
+                widgets::i18n::t("pi isn't installed"),
+                widgets::i18n::t(
+                    "Pistachio runs the pi coding agent, and it wasn't found on this computer.",
+                ),
                 cx,
             ))
             .child(status)
@@ -307,18 +320,21 @@ impl MainWindow {
                     .justify_between()
                     .gap_2()
                     .child(div().when(!working, |this| {
-                        this.child(Button::new("pi-later").quiet(cx).label("Not now").on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.dismiss_update_prompt(cx);
-                            }),
-                        ))
+                        this.child(
+                            Button::new("pi-later")
+                                .quiet(cx)
+                                .label(widgets::i18n::t("Not now"))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.dismiss_update_prompt(cx);
+                                })),
+                        )
                     }))
                     .child(
                         h_flex()
                             .gap_2()
                             .child(
                                 Button::new("pi-find")
-                                    .label("Find pi…")
+                                    .label(widgets::i18n::t("Find pi…"))
                                     .disabled(working)
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.find_pi(window, cx);

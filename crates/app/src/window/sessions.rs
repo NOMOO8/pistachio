@@ -13,21 +13,21 @@ impl MainWindow {
         let weak = cx.weak_entity();
         let title = summary.title().to_owned();
         let description = match &host {
-            Some(host) => format!(
+            Some(host) => widgets::i18n::tf(
                 "The session file is moved to the trash on {} and can be restored from there.",
-                crate::hosts::hosts(cx).read(cx).label(host)
+                &[&crate::hosts::hosts(cx).read(cx).label(host)],
             ),
-            None => {
-                "The session file is moved to the trash and can be restored from there.".to_owned()
-            }
+            None => widgets::i18n::t(
+                "The session file is moved to the trash and can be restored from there.",
+            ),
         };
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (weak, summary, host) = (weak.clone(), summary.clone(), host.clone());
             alert
-                .title(format!("Move “{title}” to the trash?"))
+                .title(widgets::i18n::tf("Move “{}” to the trash?", &[&title]))
                 .description(description.clone())
                 .confirm()
-                .ok_text("Move to trash")
+                .ok_text(widgets::i18n::t("Move to trash"))
                 .ok_variant(component::button::ButtonVariant::Danger)
                 .on_ok(move |_, window, cx| {
                     let host = host.clone();
@@ -67,30 +67,36 @@ impl MainWindow {
             |name| name.to_string_lossy().into_owned(),
         );
         let place = match &host {
-            Some(host) => format!(" on {}", crate::hosts::hosts(cx).read(cx).label(host)),
+            Some(host) => widgets::i18n::tf(
+                " on {}",
+                &[&crate::hosts::hosts(cx).read(cx).label(host)],
+            ),
             None => String::new(),
         };
         let sessions_text = if count == 1 {
-            "its session".to_owned()
+            widgets::i18n::t("its session")
         } else {
-            format!("its {count} sessions")
+            widgets::i18n::tf("its {} sessions", &[&count.to_string()])
         };
-        let description = format!(
-            "This moves {sessions_text} to the trash{place}, so the folder leaves the sidebar. \
-             The folder {} and its files are not touched.",
-            folder.display()
+        let description = widgets::i18n::tf(
+            "This moves {} to the trash{}, so the folder leaves the sidebar. The folder {} and \
+             its files are not touched.",
+            &[&sessions_text, &place, &folder.display().to_string()],
         );
         let ok_text = if count == 1 {
-            "Move 1 session to trash".to_owned()
+            widgets::i18n::t("Move 1 session to trash")
         } else {
-            format!("Move {count} sessions to trash")
+            widgets::i18n::tf("Move {} sessions to trash", &[&count.to_string()])
         };
         let weak = cx.weak_entity();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (weak, host, folder, sessions) =
                 (weak.clone(), host.clone(), folder.clone(), sessions.clone());
             alert
-                .title(format!("Remove “{name}” from the sidebar?"))
+                .title(widgets::i18n::tf(
+                    "Remove “{}” from the sidebar?",
+                    &[&name],
+                ))
                 .description(description.clone())
                 .confirm()
                 .ok_text(ok_text.clone())
@@ -138,7 +144,10 @@ impl MainWindow {
                     if let Err(error) = task.await {
                         let _ = cx.update(|window, cx| {
                             window.push_notification(
-                                format!("Some sessions could not be moved to the trash: {error}"),
+                                widgets::i18n::tf(
+                                    "Some sessions could not be moved to the trash: {}",
+                                    &[&error],
+                                ),
                                 cx,
                             );
                         });
@@ -156,7 +165,10 @@ impl MainWindow {
                         log::warn!("could not trash sessions of {}: {error}", folder.display());
                         let _ = cx.update(|window, cx| {
                             window.push_notification(
-                                format!("Some sessions could not be moved to the trash: {error}"),
+                                widgets::i18n::tf(
+                                    "Some sessions could not be moved to the trash: {}",
+                                    &[&error],
+                                ),
                                 cx,
                             );
                         });
@@ -202,7 +214,10 @@ impl MainWindow {
                 if let Err(error) = task.await {
                     let _ = cx.update(|window, cx| {
                         window.push_notification(
-                            format!("Could not move the session to the trash: {error}"),
+                            widgets::i18n::tf(
+                                "Could not move the session to the trash: {}",
+                                &[&error],
+                            ),
                             cx,
                         );
                     });
@@ -221,7 +236,7 @@ impl MainWindow {
                 log::warn!("could not trash {}: {error}", path.display());
                 let _ = cx.update(|window, cx| {
                     window.push_notification(
-                        format!("Could not move the session to the trash: {error}"),
+                        widgets::i18n::tf("Could not move the session to the trash: {}", &[&error]),
                         cx,
                     );
                 });
@@ -257,7 +272,7 @@ impl MainWindow {
         open_form_dialog(Some(focus), window, cx, move |dialog, _, _| {
             let submit = submit.clone();
             dialog
-                .title("Rename chat")
+                .title(widgets::i18n::t("Rename chat"))
                 .w(px(420.))
                 .child(Input::new(&input))
                 .footer(
@@ -267,13 +282,13 @@ impl MainWindow {
                         .gap_2()
                         .child(
                             Button::new("rename-cancel")
-                                .label("Cancel")
+                                .label(widgets::i18n::t("Cancel"))
                                 .on_click(|_, window, cx| window.close_dialog(cx)),
                         )
                         .child(
                             Button::new("rename-ok")
                                 .primary()
-                                .label("Rename")
+                                .label(widgets::i18n::t("Rename"))
                                 .on_click(move |_, window, cx| submit(window, cx)),
                         ),
                 )
@@ -317,7 +332,10 @@ impl MainWindow {
             (None, Some(host)) if !crate::hosts::hosts(cx).read(cx).status(host).is_ready() => {
                 let label = crate::hosts::hosts(cx).read(cx).label(host);
                 window.push_notification(
-                    Notification::info(format!("Connect to {label} to rename its sessions.")),
+                    Notification::info(widgets::i18n::tf(
+                        "Connect to {} to rename its sessions.",
+                        &[&label],
+                    )),
                     cx,
                 );
                 return;
@@ -335,7 +353,7 @@ impl MainWindow {
         let task = cx.spawn_in(window, async move |this, cx| {
             let result = renamed
                 .await
-                .unwrap_or_else(|_| Err("pi did not answer.".to_owned()));
+                .unwrap_or_else(|_| Err(widgets::i18n::t("pi did not answer.")));
             let _ = this.update_in(cx, |this, window, cx| {
                 let open = this.open_pi(&key, cx);
                 match (result, open) {
@@ -345,7 +363,10 @@ impl MainWindow {
                     }
                     (Ok(()), _) => {}
                     (Err(error), _) => window.push_notification(
-                        Notification::error(format!("Could not rename the session: {error}")),
+                        Notification::error(widgets::i18n::tf(
+                            "Could not rename the session: {}",
+                            &[&error],
+                        )),
                         cx,
                     ),
                 }

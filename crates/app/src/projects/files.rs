@@ -273,7 +273,10 @@ pub fn add(cx: &mut App, id: &str, paths: Vec<(PathBuf, Option<String>)>) {
             if let Some(error) = failed.first() {
                 notify(
                     cx,
-                    Notification::error(format!("Couldn't add to \"{}\": {error}", project.name)),
+                    Notification::error(widgets::i18n::tf(
+                        "Couldn't add to \"{}\": {}",
+                        &[&project.name.as_str(), &error.as_str()],
+                    )),
                 );
             }
             if project.shared.is_some() {
@@ -307,7 +310,10 @@ pub fn remove(cx: &mut App, id: &str, name: String) {
             if let Err(error) = result {
                 notify(
                     cx,
-                    Notification::error(format!("Couldn't remove {name}: {error}")),
+                    Notification::error(widgets::i18n::tf(
+                        "Couldn't remove {}: {}",
+                        &[&name.as_str(), &error.to_string().as_str()],
+                    )),
                 );
             }
             if project.shared.is_some() {

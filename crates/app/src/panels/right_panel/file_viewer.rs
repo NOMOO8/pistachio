@@ -161,8 +161,8 @@ impl FileViewer {
                     .quiet(cx)
                     .xsmall()
                     .icon(IconName::ArrowLeft)
-                    .accessibility_label("Back to files")
-                    .tooltip("Back to files")
+                    .accessibility_label(widgets::i18n::t("Back to files"))
+                    .tooltip(widgets::i18n::t("Back to files"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(FileViewerEvent::Close))),
             )
             .child(
@@ -200,9 +200,9 @@ impl FileViewer {
                     .quiet(cx)
                     .xsmall()
                     .icon(IconName::Plus)
-                    .label("Mention")
-                    .accessibility_label("Mention in chat")
-                    .tooltip("Mention this file in the chat (⌥-click in the tree)")
+                    .label(widgets::i18n::t("Mention"))
+                    .accessibility_label(widgets::i18n::t("Mention in chat"))
+                    .tooltip(widgets::i18n::t("Mention this file in the chat (⌥-click in the tree)"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         cx.emit(FileViewerEvent::Insert(this.path.clone()));
                     })),
@@ -233,13 +233,17 @@ impl Render for FileViewer {
         let theme = cx.theme();
         let (muted, warning_bg) = (theme.muted_foreground, theme.muted);
         let body = match &self.phase {
-            Phase::Loading => placeholder("Opening…".into(), None, cx),
-            Phase::Failed(error) => {
-                placeholder("Could not open this file".into(), Some(error.clone()), cx)
-            }
+            Phase::Loading => placeholder(widgets::i18n::t("Opening…").into(), None, cx),
+            Phase::Failed(error) => placeholder(
+                widgets::i18n::t("Could not open this file").into(),
+                Some(error.clone()),
+                cx,
+            ),
             Phase::Binary { size } => placeholder(
-                "Binary file".into(),
-                Some(format!("{} · not shown as text", format_size(*size)).into()),
+                widgets::i18n::t("Binary file").into(),
+                Some(
+                    widgets::i18n::tf("{} · not shown as text", &[&format_size(*size)]).into(),
+                ),
                 cx,
             ),
             Phase::Text { truncated, size } => v_flex()
@@ -253,10 +257,12 @@ impl Render for FileViewer {
                             .bg(warning_bg)
                             .text_xs()
                             .text_color(muted)
-                            .child(format!(
+                            .child(widgets::i18n::tf(
                                 "Large file ({}): showing the first {}.",
-                                format_size(*size),
-                                format_size(viewer::MAX_VIEW_BYTES as u64)
+                                &[
+                                    &format_size(*size),
+                                    &format_size(viewer::MAX_VIEW_BYTES as u64),
+                                ],
                             )),
                     )
                 })

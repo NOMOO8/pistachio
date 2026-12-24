@@ -253,7 +253,7 @@ impl MainWindow {
         let session = chat.read(cx).session().read(cx);
         let title = session
             .display_title()
-            .unwrap_or_else(|| "Side chat".to_owned());
+            .unwrap_or_else(|| widgets::i18n::t("Side chat"));
         let theme = cx.theme();
         let header = self.drag.apply(
             h_flex()
@@ -275,7 +275,7 @@ impl MainWindow {
                         .bg(theme.secondary)
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child("Side chat"),
+                        .child(widgets::i18n::t("Side chat")),
                 )
                 .child(
                     div()
@@ -292,8 +292,8 @@ impl MainWindow {
                         .quiet(cx)
                         .compact()
                         .child(widgets::top_bar_icon(IconName::ArrowLeft))
-                        .accessibility_label("Show in the main column")
-                        .tooltip("Show in the main column")
+                        .accessibility_label(widgets::i18n::t("Show in the main column"))
+                        .tooltip(widgets::i18n::t("Show in the main column"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.promote_side_chat(window, cx);
                         })),
@@ -303,8 +303,12 @@ impl MainWindow {
                         .quiet(cx)
                         .compact()
                         .child(widgets::top_bar_icon(IconName::Close))
-                        .accessibility_label("Close the side chat (it stays in the sidebar)")
-                        .tooltip("Close the side chat (it stays in the sidebar)")
+                        .accessibility_label(widgets::i18n::t(
+                            "Close the side chat (it stays in the sidebar)",
+                        ))
+                        .tooltip(widgets::i18n::t(
+                            "Close the side chat (it stays in the sidebar)",
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.set_side(None, window, cx);
                         })),
@@ -344,10 +348,12 @@ impl MainWindow {
             theme.foreground,
         );
         let tip = if opening {
-            "Opening the side chat…"
+            widgets::i18n::t("Opening the side chat…")
         } else {
-            "Start a new chat from this point in the conversation, with everything so far \
-             (⌘⇧N or /side)"
+            widgets::i18n::t(
+                "Start a new chat from this point in the conversation, with everything so far \
+                 (⌘⇧N or /side)",
+            )
         };
         Some(
             div()
@@ -361,7 +367,7 @@ impl MainWindow {
                     h_flex()
                         .id("side-chat-tab")
                         .role(Role::Button)
-                        .aria_label(tip)
+                        .aria_label(tip.clone())
                         .h(px(30.))
                         .pl_2()
                         .pr_1p5()
