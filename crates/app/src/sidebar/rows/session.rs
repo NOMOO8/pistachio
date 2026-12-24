@@ -162,7 +162,7 @@ pub(in crate::sidebar) fn session_row(
                             .rounded_full()
                             .bg(color)
                             .tooltip(move |window, cx| {
-                                component::tooltip::Tooltip::new(tip).build(window, cx)
+                                component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                             }),
                     )
                 })

@@ -157,7 +157,7 @@ impl MainWindow {
             &[
                 &report.version, &system.trim(), &std::env::consts::ARCH, 
                 &crate::app::crash::installed(), 
-                &widgets::relative_time(when, &std::time::SystemTime::now()), 
+                &widgets::relative_time(when, std::time::SystemTime::now()),
             ],
         );
         self.show_prompt(

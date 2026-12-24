@@ -543,7 +543,7 @@ fn render_row(ix: usize, screen: &ServerScreen, cx: &mut Context<ModelsDialog>) 
             .flex_none()
             .debug_selector(move || format!("light:{ix}"))
             .child(light(color))
-            .tooltip(move |window, cx| component::tooltip::Tooltip::new(tip).build(window, cx))
+            .tooltip(move |window, cx| component::tooltip::Tooltip::new(tip.clone()).build(window, cx))
     });
     let title = h_flex()
         .id(("model-row", ix))

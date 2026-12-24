@@ -517,11 +517,13 @@ fn details(model: &'static ImageModel, engine: Option<&'static EngineBuild>) -> 
             "The model comes from Hugging Face, {}from its GitHub releases; every file is \
              pinned and checked. It goes into Pistachio's own folder, and you can remove it \
              at any time. License: {}.",
-            &[&if from_engine {
-                    widgets::i18n::t("and the engine (MIT) ").as_str()
+            &[
+                if from_engine {
+                    &widgets::i18n::t("and the engine (MIT) ")
                 } else {
                     ""
-                }, &model.license, 
+                },
+                &model.license,
             ],
         ),
     }

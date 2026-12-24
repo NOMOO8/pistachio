@@ -119,7 +119,7 @@ impl Composer {
                 .quiet(cx)
                 .tooltip(widgets::i18n::t(
                     "Web: off. Choose Search for quick lookups, Deep search for research",
-                ))
+                )),
             WebMode::Search => button
                 .label(widgets::i18n::t(&(web_mode_label(current))))
                 .tooltip(widgets::i18n::t(

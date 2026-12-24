@@ -39,6 +39,7 @@ jobs:
         id: cache
         with:
           shared-key: release-windows-zh
+          cache-on-failure: true
       # Same cache guard as upstream release.yml (sherpa-onnx prebuilt libs are not cached).
       - name: Re-fetch sherpa-onnx libraries the cache dropped
         shell: bash

@@ -120,7 +120,7 @@ impl SettingsSearch for Search {
             .child(label(result_count(found.hits.len())))
             .children(matches.iter().map(row))
             .when(!related.is_empty(), |this| {
-                this.child(label(widgets::i18n::t("Related")))
+                this.child(label(widgets::i18n::t("Related").into()))
                     .children(related.iter().map(row))
             })
             .pb_2()

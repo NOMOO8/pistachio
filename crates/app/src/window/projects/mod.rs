@@ -260,7 +260,7 @@ impl MainWindow {
                 .title(title.clone())
                 .description(description.clone())
                 .confirm()
-                .ok_text(ok)
+                .ok_text(ok.clone())
                 .ok_variant(component::button::ButtonVariant::Danger)
                 .on_ok(move |_, window, cx| {
                     let handle = window.window_handle();

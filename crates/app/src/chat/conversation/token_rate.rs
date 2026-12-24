@@ -205,7 +205,7 @@ fn describe(view: &RateView) -> (bool, String, String) {
                         "Only an estimate, from the text as it streams. Still learning this \
                          model's tokenizer: expect it to be off by about ±{}%. The exact \
                          figure is shown when the reply ends.",
-                        &[&format!("{:.0}", &typical_error * 100.)],
+                        &[&format!("{:.0}", typical_error * 100.)],
                     ),
                 ),
                 Accuracy::Estimate {

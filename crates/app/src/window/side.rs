@@ -389,7 +389,7 @@ impl MainWindow {
                                 }))
                         })
                         .tooltip(move |window, cx| {
-                            component::tooltip::Tooltip::new(tip).build(window, cx)
+                            component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                         })
                         // An L-shaped arrow: a new chat branching off from here.
                         .child(
